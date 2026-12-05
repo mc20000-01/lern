@@ -49,8 +49,51 @@ function prog() {
 }
 
 function units() { return langs[store.lang].units; }
-function isOpen(i) { return i === 0 || (prog().done[units()[i - 1].id] || 0) > 0; }
 function today() { return new Date().toISOString().slice(0, 10); }
+
+/* Words from units already finished, without repeats. */
+function reviewWords() {
+  const done = prog().done;
+  const seen = new Set();
+  const pool = [];
+  units().forEach(u => {
+    if (!(done[u.id] > 0)) return;
+    u.words.forEach(w => {
+      if (seen.has(w.t)) return;
+      seen.add(w.t);
+      pool.push(w);
+    });
+  });
+  return pool;
+}
+
+/* A practice unit built on the fly from finished units. Needs at least
+   four words so choice questions can offer three distractors. */
+function reviewUnit() {
+  const pool = reviewWords();
+  if (pool.length < 4) return null;
+  return {
+    id: '__review', review: true,
+    title: 'Mixed review',
+    desc: isCode() ? 'Random items from units you finished' : 'Random words from units you finished',
+    words: pick(pool, Math.min(pool.length, 12))
+  };
+}
+
+/* Review sits first on the path so it is reachable without scrolling. */
+function courseUnits() {
+  const r = reviewUnit();
+  return r ? [r, ...units()] : units();
+}
+
+function isOpen(i) {
+  const list = courseUnits();
+  const u = list[i];
+  if (!u) return false;
+  if (u.review) return true;
+  const prev = list.slice(0, i).filter(x => !x.review).pop();
+  return !prev || (prog().done[prev.id] || 0) > 0;
+}
 
 const ttsOk = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 let voices = [];
@@ -126,9 +169,12 @@ function makeQuestion(kind, w, pool) {
   const code = isCode();
   if (kind === 'tr2en') return { kind, word: w, prompt: code ? 'What does this do?' : 'What does this mean?', opts: group.map(x => ({ value: x.en })), answer: w.en };
   if (kind === 'hear') return { kind, word: w, prompt: 'What did you hear?', opts: group.map(x => ({ value: x.en })), answer: w.en };
-  if (kind === 'en2tr') return { kind, word: w, prompt: code ? 'Pick the code:' : `Pick the ${label}:`, opts: group.map(x => ({ value: x.t, sub: x.p })), answer: w.t };
-  if (kind === 'type') return { kind, word: w, prompt: code ? 'Type the code:' : ja ? 'Type the romaji:' : `Type it in ${label}:`, accept: [ja ? w.p : w.t] };
-  return { kind, word: w, prompt: 'Type what you hear:', accept: ja ? [w.t, w.p] : [w.t] };
+  if (kind === 'en2tr') return { kind, word: w, prompt: code ? 'Pick the code:' : `Pick the ${label}:`, opts: group.map(x => ({ value: x.t, sub: x.kana || x.p })), answer: w.t };
+  if (kind === 'type') return {
+    kind, word: w, accept: code ? [w.t] : ja ? [w.p, w.kana].filter(Boolean) : [w.t],
+    prompt: code ? 'Type the code:' : ja ? (w.kana ? 'Type the reading:' : 'Type the romaji:') : `Type it in ${label}:`
+  };
+  return { kind, word: w, prompt: 'Type what you hear:', accept: ja ? [w.t, w.p, w.kana].filter(Boolean) : [w.t] };
 }
 
 function buildLesson(unit) {
@@ -172,7 +218,7 @@ function newLesson(mode, qs, unitIndex) {
   render();
 }
 
-function startLesson(i) { newLesson('lesson', buildLesson(units()[i]), i); }
+function startLesson(i) { newLesson('lesson', buildLesson(courseUnits()[i]), i); }
 function startPlacement() { newLesson('placement', buildPlacement(), -1); }
 
 function check() {
@@ -219,7 +265,7 @@ function next() {
 }
 
 function finishLesson() {
-  const list = units();
+  const list = courseUnits();
   const u = list[lesson.unitIndex];
   const nx = list[lesson.unitIndex + 1];
   const p = prog();
@@ -233,7 +279,7 @@ function finishLesson() {
     store.lastDay = today();
   }
   persist();
-  info = { gained, unlocked: !was && nx ? nx.title : '' };
+  info = { gained, unlocked: !was && nx && !u.review && !nx.review ? nx.title : '' };
   view = 'done';
   render();
 }
@@ -269,13 +315,26 @@ function chips() {
   </div>`;
 }
 
+function langStats(key) {
+  const list = langs[key].units;
+  const done = (store.progress[key] && store.progress[key].done) || {};
+  const complete = list.filter(u => (done[u.id] || 0) > 0).length;
+  return { complete, total: list.length, pct: Math.round((complete / list.length) * 100) };
+}
+
 function renderHome() {
   const p = prog();
-  const list = units();
-  const seg = Object.keys(langs).map(k =>
-    `<button class="sand-segmented-item ${k === store.lang ? 'active' : ''}" data-act="lang" data-v="${k}">${langs[k].name}</button>`
-  ).join('');
-  const words = list.reduce((n, u) => n + u.words.length, 0);
+  const list = courseUnits();
+  const base = units();
+  const stats = langStats(store.lang);
+  const seg = Object.keys(langs).map(k => {
+    const s = langStats(k);
+    return `<button class="sand-segmented-item ${k === store.lang ? 'active' : ''}" data-act="lang" data-v="${k}">
+      ${langs[k].name}
+      <span class="tabbar"><span style="width:${s.pct}%"></span></span>
+    </button>`;
+  }).join('');
+  const words = base.reduce((n, u) => n + u.words.length, 0);
   const placement = p.placed
     ? ''
     : `<div class="sand-card unit">
@@ -286,12 +345,14 @@ function renderHome() {
     const open = isOpen(i);
     const n = p.done[u.id] || 0;
     const state = !open ? 'locked' : n ? 'done' : 'open';
-    const node = state === 'locked' ? icon('lock') : state === 'done' ? icon('check') : i + 1;
+    const num = list.slice(0, i + 1).filter(x => !x.review).length;
+    const node = state === 'locked' ? icon('lock') : u.review ? icon('shuffle') : state === 'done' ? icon('check') : num;
     const noun = isCode() ? 'items' : 'words';
+    const label = u.review ? 'Review' : n ? 'Practice' : 'Start';
     return `<div class="sand-card unit ${state}">
       <div class="node">${node}</div>
       <div class="grow"><h3>${esc(u.title)}</h3><p class="muted">${esc(u.desc)} - ${u.words.length} ${noun}${n ? ` - done ${n}x` : ''}</p></div>
-      <button class="sand-btn ${state === 'open' ? 'sand-btn--primary' : ''}" data-act="start" data-v="${i}" ${open ? '' : 'disabled'}>${n ? 'Practice' : 'Start'}</button>
+      <button class="sand-btn ${state === 'open' ? 'sand-btn--primary' : ''}" data-act="start" data-v="${i}" ${open ? '' : 'disabled'}>${label}</button>
     </div>`;
   }).join('');
   return `
@@ -301,7 +362,14 @@ function renderHome() {
     </div>
     <div class="langs"><div class="sand-segmented">${seg}</div></div>
     ${chips()}
-    <p class="muted">${list.length} units, ${words} ${isCode() ? 'items' : 'words'}</p>
+    <div class="sand-card progress">
+      <div class="row">
+        <p class="grow">${langs[store.lang].label} progress</p>
+        <p class="muted">${stats.complete} / ${stats.total} units complete</p>
+      </div>
+      <div class="bar"><div style="width:${stats.pct}%"></div></div>
+      <p class="muted">${base.length} units, ${words} ${isCode() ? 'items' : 'words'}</p>
+    </div>
     ${placement}
     <div class="grid">${path}</div>
     ${p.placed ? `<div class="push"><button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="placement">${icon('target')} Retake placement</button></div>` : ''}`;
@@ -318,7 +386,9 @@ function speakRow(big) {
 
 function reveal(w) {
   const withPron = !isCode() && (store.lang === 'ja' || store.settings.showPron);
-  return withPron ? `${w.t} (${w.p}) - ${w.en}` : `${w.t} - ${w.en}`;
+  if (!withPron) return `${w.t} - ${w.en}`;
+  if (w.kana) return `${w.t} (${w.kana}) - ${w.en}`;
+  return `${w.t} (${w.p}) - ${w.en}`;
 }
 
 function renderLesson() {
@@ -332,7 +402,7 @@ function renderLesson() {
   const w = q.word;
   const bigCls = code ? 'big mono' : 'big';
   let head = '';
-  if (q.kind === 'tr2en') head = `<div class="${bigCls}">${esc(w.t)}</div>${showPron ? `<p class="muted center">${esc(w.p)}</p>` : ''}${lesson.mode === 'lesson' ? speakRow(false) : ''}`;
+  if (q.kind === 'tr2en') head = `<div class="${bigCls}">${esc(w.t)}</div>${showPron ? `<p class="muted center">${esc(w.kana || w.p)}</p>` : ''}${lesson.mode === 'lesson' ? speakRow(false) : ''}`;
   else if (q.kind === 'en2tr') head = `<div class="big">${esc(w.en)}</div>`;
   else if (q.kind === 'type') head = `<div class="big">${esc(store.lang === 'ja' ? w.t : w.en)}</div>`;
   else head = speakRow(true) || `<p class="muted center">Audio is off. Enable voice in settings.</p>`;

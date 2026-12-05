@@ -22,6 +22,12 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
 
 .langs { overflow-x: auto; padding-bottom: 2px; }
 .langs .sand-segmented { display: inline-flex; }
+.langs .sand-segmented-item { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.tabbar { display: block; width: 100%; min-width: 34px; height: 3px; border-radius: 999px; background: var(--sand-elevated); overflow: hidden; }
+.tabbar > span { display: block; height: 100%; border-radius: 999px; background: var(--theme-primary); }
+
+.progress { display: flex; flex-direction: column; gap: 8px; }
+.progress .bar { flex: none; }
 
 .bar { height: 10px; background: var(--sand-elevated); border-radius: 999px; overflow: hidden; flex: 1; }
 .bar > div { height: 100%; background: var(--theme-primary); transition: width .3s; }

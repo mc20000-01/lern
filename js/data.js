@@ -1,11 +1,12 @@
 /* lern - course content.
    Loaded as a classic script before app.js, so `langs` is available there.
-   mk(id, title, desc, words)  -> language unit, words are [text, pronunciation, english]
+   mk(id, title, desc, words)  -> language unit, words are [text, pronunciation, english, kana?]
+                                  kana is optional; kanji units use it for the real reading.
    mkc(id, title, desc, pairs) -> code unit, pairs are [code, meaning] */
 
 const mk = (id, title, desc, words) => ({
   id, title, desc,
-  words: words.map(([t, p, en]) => ({ t, p, en }))
+  words: words.map(([t, p, en, kana]) => ({ t, p, en, kana }))
 });
 
 const mkc = (id, title, desc, pairs) => mk(id, title, desc, pairs.map(([t, en]) => [t, '', en]));
@@ -62,6 +63,49 @@ const langs = {
       mk('kata5', 'Katakana: r, w and n', 'ra ri ru re ro wa wo n', [
         ['ラ', 'ra', 'ra'], ['リ', 'ri', 'ri'], ['ル', 'ru', 'ru'], ['レ', 're', 're'],
         ['ロ', 'ro', 'ro'], ['ワ', 'wa', 'wa'], ['ヲ', 'wo', 'wo'], ['ン', 'n', 'n']
+      ]),
+      mk('kanji1', 'Kanji: numbers', '一 二 三 and counting', [
+        ['一', 'ichi', 'one', 'いち'], ['二', 'ni', 'two', 'に'], ['三', 'san', 'three', 'さん'],
+        ['四', 'yon', 'four', 'よん'], ['五', 'go', 'five', 'ご'], ['六', 'roku', 'six', 'ろく'],
+        ['七', 'nana', 'seven', 'なな'], ['八', 'hachi', 'eight', 'はち'], ['九', 'kyuu', 'nine', 'きゅう'],
+        ['十', 'juu', 'ten', 'じゅう']
+      ]),
+      mk('kanji2', 'Kanji: nature', '日 月 火 水 木 金 土', [
+        ['日', 'nichi', 'sun or day', 'にち'], ['月', 'getsu', 'moon or month', 'げつ'],
+        ['火', 'ka', 'fire', 'か'], ['水', 'sui', 'water', 'すい'], ['木', 'moku', 'tree', 'もく'],
+        ['金', 'kin', 'gold or money', 'きん'], ['土', 'do', 'earth or soil', 'ど'],
+        ['山', 'san', 'mountain', 'さん'], ['川', 'sen', 'river', 'せん']
+      ]),
+      mk('kanji3', 'Kanji: people', '人 女 男 子 父 母 友', [
+        ['人', 'hito', 'person', 'ひと'], ['女', 'onna', 'woman', 'おんな'], ['男', 'otoko', 'man', 'おとこ'],
+        ['子', 'ko', 'child', 'こ'], ['父', 'chichi', 'father', 'ちち'], ['母', 'haha', 'mother', 'はは'],
+        ['友', 'tomo', 'friend', 'とも']
+      ]),
+      mk('kanji4', 'Kanji: time', '年 時 分 今 何 前 後', [
+        ['年', 'nen', 'year', 'ねん'], ['時', 'ji', 'hour or time', 'じ'], ['分', 'fun', 'minute', 'ふん'],
+        ['今', 'ima', 'now', 'いま'], ['何', 'nan', 'what', 'なん'], ['前', 'mae', 'before or front', 'まえ'],
+        ['後', 'ato', 'after or behind', 'あと']
+      ]),
+      mk('kanji5', 'Kanji: directions', '上 下 中 外 左 右 東 西', [
+        ['上', 'ue', 'up or above', 'うえ'], ['下', 'shita', 'down or below', 'した'],
+        ['中', 'naka', 'middle or inside', 'なか'], ['外', 'soto', 'outside', 'そと'],
+        ['左', 'hidari', 'left', 'ひだり'], ['右', 'migi', 'right', 'みぎ'],
+        ['東', 'higashi', 'east', 'ひがし'], ['西', 'nishi', 'west', 'にし']
+      ]),
+      mk('kanji6', 'Kanji: body', '目 耳 口 手 足 力', [
+        ['目', 'me', 'eye', 'め'], ['耳', 'mimi', 'ear', 'みみ'], ['口', 'kuchi', 'mouth', 'くち'],
+        ['手', 'te', 'hand', 'て'], ['足', 'ashi', 'foot or leg', 'あし'], ['力', 'chikara', 'strength', 'ちから']
+      ]),
+      mk('kanji7', 'Kanji: verbs', '見 聞 食 飲 行 来 書 読', [
+        ['見', 'mi', 'see', 'み'], ['聞', 'ki', 'hear', 'き'], ['食', 'ta', 'eat', 'た'],
+        ['飲', 'no', 'drink', 'の'], ['行', 'i', 'go', 'い'], ['来', 'ku', 'come', 'く'],
+        ['書', 'ka', 'write', 'か'], ['読', 'yo', 'read', 'よ']
+      ]),
+      mk('kanji8', 'Kanji: school and more', '学 校 家 車 電 気 花 魚', [
+        ['学', 'gaku', 'study or learning', 'がく'], ['校', 'kou', 'school', 'こう'],
+        ['家', 'ie', 'house', 'いえ'], ['車', 'kuruma', 'car', 'くるま'],
+        ['電', 'den', 'electricity', 'でん'], ['気', 'ki', 'spirit or energy', 'き'],
+        ['花', 'hana', 'flower', 'はな'], ['魚', 'sakana', 'fish', 'さかな']
       ]),
       mk('greet', 'Greetings', 'Say hello and goodbye', [
         ['こんにちは', 'konnichiwa', 'hello'], ['おはよう', 'ohayou', 'good morning'],
