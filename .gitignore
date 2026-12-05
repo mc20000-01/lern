@@ -1,0 +1,7 @@
+# Rotur app secrets and local env files never belong in this repo
+.env
+.env.*
+*.secret
+
+node_modules/
+.DS_Store

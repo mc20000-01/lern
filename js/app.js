@@ -14,31 +14,224 @@ function defaults() {
   };
 }
 
-function loadStore() {
+function normalize(saved) {
+  const base = defaults();
+  const merged = {
+    ...base, ...(saved || {}),
+    settings: { ...base.settings, ...((saved && saved.settings) || {}) },
+    progress: (saved && saved.progress) || {}
+  };
+  if (!langs[merged.lang]) merged.lang = 'ja';
+  return merged;
+}
+
+/* Progress is kept per Rotur account, so two people sharing a browser never
+   see each other's course. Saves from before accounts existed are adopted once. */
+function loadStore(id) {
   try {
-    const raw = localStorage.getItem('lern') || localStorage.getItem('langlab') || '{}';
-    const saved = JSON.parse(raw);
-    const base = defaults();
-    const merged = {
-      ...base, ...saved,
-      settings: { ...base.settings, ...(saved.settings || {}) },
-      progress: saved.progress || {}
-    };
-    if (!langs[merged.lang]) merged.lang = 'ja';
-    return merged;
+    const own = localStorage.getItem('lern:' + id);
+    if (own) return normalize(JSON.parse(own));
+    const legacy = localStorage.getItem('lern') || localStorage.getItem('langlab');
+    if (legacy) {
+      localStorage.removeItem('lern');
+      localStorage.removeItem('langlab');
+      return normalize(JSON.parse(legacy));
+    }
+    return defaults();
   } catch (e) {
     return defaults();
   }
 }
 
-const store = loadStore();
-let view = 'home';
+let store = defaults();
+let view = 'login';
 let lesson = null;
 let info = {};
 let resetArm = false;
 
+/* ---- Rotur account ------------------------------------------------------
+   The app ID is public. The app's secret belongs on a server only: nothing in
+   this repo may contain it. Progress is stored on the person's Rotur account
+   in one storage bag, so it follows them to any device. */
+
+const APP_ID = 'app_9662fd6f1061e44d';
+const BAG = 'lern-progress';
+const CLOUD_KEY = 'save';
+
+let rotur = null;
+let user = null;
+let signingIn = false;
+let authError = '';
+let saveState = 'idle';
+let cloudTimer = null;
+
+function userKey(u) { return String((u && (u.id || u.user_id)) || ''); }
+
+/* Highest count wins per unit, so an older device cannot erase newer progress
+   and the other way round. Device preferences stay local. */
+function mergeStores(a, b) {
+  const out = { ...defaults(), ...(a || {}) };
+  out.xp = Math.max(a.xp || 0, b.xp || 0);
+  out.streak = Math.max(a.streak || 0, b.streak || 0);
+  out.lastDay = (a.lastDay || '') > (b.lastDay || '') ? a.lastDay : b.lastDay;
+  out.settings = { ...defaults().settings, ...(a.settings || {}) };
+  out.progress = {};
+  const left = a.progress || {};
+  const right = b.progress || {};
+  new Set([...Object.keys(left), ...Object.keys(right)]).forEach(lang => {
+    const l = left[lang] || {};
+    const r = right[lang] || {};
+    const ldone = l.done || {};
+    const rdone = r.done || {};
+    const done = {};
+    new Set([...Object.keys(ldone), ...Object.keys(rdone)]).forEach(id => {
+      done[id] = Math.max(ldone[id] || 0, rdone[id] || 0);
+    });
+    out.progress[lang] = { done, placed: !!(l.placed || r.placed) };
+  });
+  return out;
+}
+
+function cloudPayload() {
+  return {
+    v: 1,
+    xp: store.xp, streak: store.streak, lastDay: store.lastDay, lang: store.lang,
+    progress: store.progress
+  };
+}
+
+function scheduleCloudSave() {
+  if (!rotur || !user) return;
+  saveState = 'saving';
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(pushCloud, 600);
+}
+
+async function pushCloud() {
+  cloudTimer = null;
+  if (!rotur || !user) return;
+  try {
+    await rotur.storage.set(BAG, CLOUD_KEY, cloudPayload());
+    saveState = 'saved';
+  } catch (e) {
+    saveState = 'error';
+  }
+  if (view === 'settings') render();
+}
+
+function saveStatusText() {
+  return {
+    idle: 'Progress will be saved to this account',
+    loading: 'Loading saved progress...',
+    saving: 'Saving...',
+    saved: 'Saved to your Rotur account',
+    error: 'Not saved. Allow storage access for lern, then save again.'
+  }[saveState] || '';
+}
+
+async function hydrate() {
+  if (!rotur || !user) return;
+  saveState = 'loading';
+  if (view === 'settings') render();
+  try {
+    const remote = await rotur.storage.getKey(BAG, CLOUD_KEY);
+    if (remote && typeof remote === 'object') {
+      const before = JSON.stringify(cloudPayload());
+      store = mergeStores(store, remote);
+      persistLocal();
+      saveState = 'saved';
+      // the merged result may be newer than what the account held
+      if (JSON.stringify(cloudPayload()) !== before) scheduleCloudSave();
+    } else {
+      saveState = 'idle';
+      scheduleCloudSave();
+    }
+  } catch (e) {
+    saveState = 'error';
+  }
+  if (view === 'home' || view === 'settings') render();
+}
+
+async function signInChanged(next) {
+  if (!next) {
+    user = null;
+    signingIn = false;
+    authError = '';
+    store = defaults();
+    lesson = null;
+    saveState = 'idle';
+    clearTimeout(cloudTimer);
+    cloudTimer = null;
+    view = 'login';
+    render();
+    return;
+  }
+  const key = userKey(next);
+  if (user && userKey(user) === key) { user = next; return; }
+  user = { ...next, id: key };
+  store = loadStore(key);
+  lesson = null;
+  resetArm = false;
+  authError = '';
+  saveState = 'idle';
+  view = 'home';
+  render();
+  await hydrate();
+}
+
+async function doSignIn() {
+  if (!rotur || signingIn) return;
+  signingIn = true;
+  authError = '';
+  render();
+  let signed = null;
+  try {
+    signed = await rotur.signIn();
+  } catch (e) {
+    signingIn = false;
+    authError = e && e.code === 'access_denied'
+      ? 'Rotur sign-in was cancelled.'
+      : e && e.code === 'popup_blocked'
+        ? 'Your browser blocked the sign-in window. Allow popups for this site and try again.'
+        : 'Sign-in did not finish. Please try again.';
+    render();
+    return;
+  }
+  signingIn = false;
+  if (signed && !user) await signInChanged(signed);
+  else if (view === 'login') render();
+}
+
+async function doSignOut() {
+  try {
+    if (rotur) await rotur.signOut();
+  } catch (e) {}
+  if (user) signInChanged(null);
+}
+
+function persistLocal() {
+  try {
+    if (user) localStorage.setItem('lern:' + userKey(user), JSON.stringify(store));
+  } catch (e) {}
+}
+
 function persist() {
-  try { localStorage.setItem('lern', JSON.stringify(store)); } catch (e) {}
+  persistLocal();
+  scheduleCloudSave();
+}
+
+/* A lesson finished just before the tab closes should still reach the account. */
+function flushCloud() {
+  if (!cloudTimer) return;
+  clearTimeout(cloudTimer);
+  pushCloud();
+}
+
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pagehide', flushCloud);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushCloud();
+  });
 }
 
 function isCode() { return langs[store.lang].kind === 'code'; }
@@ -218,8 +411,14 @@ function newLesson(mode, qs, unitIndex) {
   render();
 }
 
-function startLesson(i) { newLesson('lesson', buildLesson(courseUnits()[i]), i); }
-function startPlacement() { newLesson('placement', buildPlacement(), -1); }
+function startLesson(i) {
+  if (!user) return;
+  newLesson('lesson', buildLesson(courseUnits()[i]), i);
+}
+function startPlacement() {
+  if (!user) return;
+  newLesson('placement', buildPlacement(), -1);
+}
 
 function check() {
   const q = cur();
@@ -486,6 +685,73 @@ function renderPlaced() {
     </div>`;
 }
 
+function renderLogin() {
+  return `
+    <div class="top"><div class="brand">${logo}<h1 class="title">lern</h1></div></div>
+    <div class="sand-card center grid">
+      <h2>Sign in to learn</h2>
+      <p class="muted">Your XP, streak and lesson progress are kept on your Rotur account, so they follow you to any device.</p>
+    </div>
+    ${authError ? `<div class="sand-alert sand-alert-error">${esc(authError)}</div>` : ''}
+    <div class="push grid">
+      <button class="sand-btn sand-btn--primary sand-btn--full" data-act="signin" ${signingIn ? 'disabled' : ''}>
+        ${icon('log-in')} ${signingIn ? 'Waiting for Rotur...' : 'Sign in with Rotur'}
+      </button>
+      <p class="muted center">lern needs a Rotur account to store progress. Nothing can be played without one.</p>
+    </div>`;
+}
+
+function renderOffline() {
+  return `
+    <div class="top"><div class="brand">${logo}<h1 class="title">lern</h1></div></div>
+    <div class="sand-card center grid">
+      <h2>Sign-in is unavailable</h2>
+      <p class="muted">lern needs Rotur to sign you in and save your progress, and the Rotur SDK did not load.</p>
+    </div>
+    <div class="push grid">
+      <button class="sand-btn sand-btn--primary sand-btn--full" data-act="retry">${icon('refresh-cw')} Try again</button>
+    </div>`;
+}
+
+function renderAccount() {
+  const name = user.name || user.username || 'Rotur account';
+  const avatar = user.avatar
+    ? `<img class="avatar" src="${esc(user.avatar)}" alt="">`
+    : `<div class="avatar"></div>`;
+  return `<div class="sand-card grid">
+    <div class="row">
+      ${avatar}
+      <div class="grow">
+        <p>${esc(name)}</p>
+        <p class="muted">@${esc(user.username || '')} - ${esc(saveStatusText())}</p>
+      </div>
+    </div>
+    <div class="row">
+      <button class="sand-btn sand-btn--sm grow" data-act="sync">${icon('refresh-cw')} Save now</button>
+      <button class="sand-btn sand-btn--ghost sand-btn--sm grow" data-act="signout">${icon('log-out')} Sign out</button>
+    </div>
+  </div>`;
+}
+
+function boot() {
+  const Ctor = typeof window.Rotur === 'function' ? window.Rotur : (window.Rotur && window.Rotur.Rotur);
+  if (!Ctor) {
+    view = 'offline';
+    render();
+    return;
+  }
+  try {
+    rotur = new Ctor({ app: APP_ID });
+  } catch (e) {
+    view = 'offline';
+    render();
+    return;
+  }
+  rotur.onChange(next => { signInChanged(next); });
+  if (rotur.user) signInChanged(rotur.user);
+  else { view = 'login'; render(); }
+}
+
 function switchRow(key, label, desc) {
   const on = store.settings[key];
   return `<div class="setrow">
@@ -495,6 +761,7 @@ function switchRow(key, label, desc) {
 }
 
 function renderSettings() {
+  if (!user) return renderLogin();
   const s = store.settings;
   const rates = [[0.7, 'Slow'], [1, 'Normal'], [1.25, 'Fast']].map(([v, l]) =>
     `<button class="sand-segmented-item ${s.rate === v ? 'active' : ''}" data-act="rate" data-v="${v}">${l}</button>`
@@ -513,6 +780,7 @@ function renderSettings() {
       <button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="home">${icon('arrow-left')} Back</button>
       <h2>Settings</h2>
     </div>
+    ${renderAccount()}
     <div class="sand-card">
       ${switchRow('showPron', 'Show pronunciation', 'Romaji for Japanese, respelling for Spanish and German')}
       ${switchRow('voiceOn', 'Voice', 'Play words with speech synthesis')}
@@ -539,7 +807,7 @@ function icons() {
 }
 
 function render() {
-  const views = { home: renderHome, lesson: renderLesson, done: renderDone, failed: renderFailed, placed: renderPlaced, settings: renderSettings };
+  const views = { home: renderHome, lesson: renderLesson, done: renderDone, failed: renderFailed, placed: renderPlaced, settings: renderSettings, login: renderLogin, offline: renderOffline };
   document.getElementById('app').innerHTML = views[view]();
   icons();
   if (view !== 'lesson') return;
@@ -562,6 +830,10 @@ document.getElementById('app').addEventListener('click', e => {
   const v = b.dataset.v;
   if (act === 'home') go('home');
   else if (act === 'settings') go('settings');
+  else if (act === 'signin') doSignIn();
+  else if (act === 'signout') doSignOut();
+  else if (act === 'sync') { saveState = 'saving'; render(); pushCloud(); }
+  else if (act === 'retry') location.reload();
   else if (act === 'start') startLesson(Number(v));
   else if (act === 'placement') startPlacement();
   else if (act === 'lang') { store.lang = v; persist(); go('home'); }
@@ -592,4 +864,4 @@ document.addEventListener('keydown', e => {
   if (lesson.checked) next(); else check();
 });
 
-render();
+boot();

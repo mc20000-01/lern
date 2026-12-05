@@ -52,3 +52,6 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
 .setrow:last-child { border-bottom: 0; }
 
 .audio { display: flex; gap: 8px; justify-content: center; padding: 8px 0; flex-wrap: wrap; }
+
+.avatar { width: 36px; height: 36px; border-radius: 999px; object-fit: cover; flex-shrink: 0; background: var(--sand-elevated); }
+.avatar:not(img) { border: 1px solid var(--sand-border-default); }
