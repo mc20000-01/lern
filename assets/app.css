@@ -55,3 +55,7 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
 
 .avatar { width: 36px; height: 36px; border-radius: 999px; object-fit: cover; flex-shrink: 0; background: var(--sand-elevated); }
 .avatar:not(img) { border: 1px solid var(--sand-border-default); }
+.avatar-btn { padding: 4px; border-radius: 999px; display: inline-flex; }
+.avatar-fb { display: inline-flex; align-items: center; justify-content: center; }
+.save-saved { color: var(--sand-mint); }
+.save-error { color: var(--sand-magenta); }

@@ -9,8 +9,8 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 
 function defaults() {
   return {
-    xp: 0, streak: 0, lastDay: '', lang: 'ja', progress: {},
-    settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1 }
+    xp: 0, streak: 0, lastDay: '', lang: 'ja', progress: {}, settingsAt: 0,
+    settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1, publish: true }
   };
 }
 
@@ -74,7 +74,16 @@ function mergeStores(a, b) {
   out.xp = Math.max(a.xp || 0, b.xp || 0);
   out.streak = Math.max(a.streak || 0, b.streak || 0);
   out.lastDay = (a.lastDay || '') > (b.lastDay || '') ? a.lastDay : b.lastDay;
-  out.settings = { ...defaults().settings, ...(a.settings || {}) };
+  // Settings follow the account: whichever device changed them last wins.
+  const localAt = a.settingsAt || 0;
+  const remoteAt = b.settingsAt || 0;
+  if (remoteAt > localAt) {
+    out.settings = { ...defaults().settings, ...(b.settings || {}) };
+    out.settingsAt = remoteAt;
+  } else {
+    out.settings = { ...defaults().settings, ...(a.settings || {}) };
+    out.settingsAt = localAt;
+  }
   out.progress = {};
   const left = a.progress || {};
   const right = b.progress || {};
@@ -96,6 +105,7 @@ function cloudPayload() {
   return {
     v: 1,
     xp: store.xp, streak: store.streak, lastDay: store.lastDay, lang: store.lang,
+    settings: store.settings, settingsAt: store.settingsAt || 0,
     progress: store.progress
   };
 }
@@ -113,10 +123,79 @@ async function pushCloud() {
   try {
     await rotur.storage.set(BAG, CLOUD_KEY, cloudPayload());
     saveState = 'saved';
+    pushActivity();   // the card's XP and streak follow the save
   } catch (e) {
     saveState = 'error';
   }
+  if (view === 'settings' || view === 'home') render();
+}
+
+/* ---- Rotur profile activity --------------------------------------------
+   An activity card on the person's Rotur profile is the only way a static
+   site can publish progress: app badges need the app secret on a server.
+   Activities live on the socket, so they show while lern is open. */
+
+let presence = 'off';   // off | connecting | live | error
+
+function activityPayload() {
+  return {
+    title: 'Practicing on lern',
+    status: `${store.xp} XP - ${store.streak} day streak`,
+    url: 'https://lern.sdisk.us'
+  };
+}
+
+function socketCall(fn) {
+  try {
+    const r = fn();
+    if (r && typeof r.catch === 'function') r.catch(() => { presence = 'error'; });
+  } catch (e) {
+    presence = 'error';
+  }
+}
+
+function pushActivity() {
+  if (presence !== 'live' || !rotur || !rotur.socket || !store.settings.publish) return;
+  socketCall(() => rotur.socket.setPlaying('lern', activityPayload()));
+}
+
+async function startPresence() {
+  if (!rotur || !user || !store.settings.publish) return;
+  if (presence === 'live') { pushActivity(); return; }
+  if (presence === 'connecting' || typeof rotur.connectSocket !== 'function') return;
+  presence = 'connecting';
+  try {
+    await rotur.connectSocket();
+    if (!store.settings.publish) { stopPresence(); return; }
+    presence = 'live';
+    pushActivity();
+  } catch (e) {
+    presence = 'error';
+  }
   if (view === 'settings') render();
+}
+
+function stopPresence() {
+  presence = 'off';
+  if (!rotur || !rotur.socket) return;
+  try {
+    const r = rotur.socket.removeActivity('lern');
+    if (r && typeof r.catch === 'function') r.catch(() => {});   // "activity not found" is fine
+  } catch (e) {}
+  try {
+    const d = rotur.socket.disconnect();
+    if (d && typeof d.catch === 'function') d.catch(() => {});
+  } catch (e) {}
+}
+
+function presenceText() {
+  if (!store.settings.publish) return 'Not shown on your Rotur profile';
+  return {
+    off: 'Profile card idle',
+    connecting: 'Connecting to Rotur...',
+    live: 'XP and streak are on your Rotur profile',
+    error: 'Could not publish to your Rotur profile'
+  }[presence] || '';
 }
 
 function saveStatusText() {
@@ -162,12 +241,14 @@ async function signInChanged(next) {
     saveState = 'idle';
     clearTimeout(cloudTimer);
     cloudTimer = null;
+    presence = 'off';
     view = 'login';
     render();
     return;
   }
   const key = userKey(next);
   if (user && userKey(user) === key) { user = next; return; }
+  if (user) stopPresence();   // a different account is taking over this tab
   user = { ...next, id: key };
   store = loadStore(key);
   lesson = null;
@@ -177,6 +258,7 @@ async function signInChanged(next) {
   view = 'home';
   render();
   await hydrate();
+  startPresence();
 }
 
 async function doSignIn() {
@@ -203,6 +285,7 @@ async function doSignIn() {
 }
 
 async function doSignOut() {
+  stopPresence();
   try {
     if (rotur) await rotur.signOut();
   } catch (e) {}
@@ -507,10 +590,23 @@ function go(v) {
   render();
 }
 
+function saveChip() {
+  const map = {
+    idle: ['cloud', 'Not saved yet'],
+    loading: ['cloud', 'Loading'],
+    saving: ['cloud', 'Saving'],
+    saved: ['check', 'Saved'],
+    error: ['alert-triangle', 'Not saved']
+  };
+  const [ic, label] = map[saveState] || map.idle;
+  return `<span class="sand-chip save-${esc(saveState)}">${icon(ic)} ${label}</span>`;
+}
+
 function chips() {
   return `<div class="row">
     <span class="sand-chip">${icon('flame')} ${store.streak}</span>
     <span class="sand-chip">${icon('zap')} ${store.xp} XP</span>
+    ${saveChip()}
   </div>`;
 }
 
@@ -557,7 +653,12 @@ function renderHome() {
   return `
     <div class="top">
       <div class="brand">${logo}<h1 class="title">lern</h1></div>
-      <button class="sand-btn" data-act="settings" aria-label="Settings">${icon('settings')}</button>
+      <div class="row">
+        ${user ? `<button class="sand-btn avatar-btn" data-act="settings" aria-label="${esc(user.username ? '@' + user.username : 'Account')}">
+          ${user.avatar ? `<img class="avatar" src="${esc(user.avatar)}" alt="">` : `<span class="avatar avatar-fb">${icon('user')}</span>`}
+        </button>` : ''}
+        <button class="sand-btn" data-act="settings" aria-label="Settings">${icon('settings')}</button>
+      </div>
     </div>
     <div class="langs"><div class="sand-segmented">${seg}</div></div>
     ${chips()}
@@ -724,6 +825,7 @@ function renderAccount() {
       <div class="grow">
         <p>${esc(name)}</p>
         <p class="muted">@${esc(user.username || '')} - ${esc(saveStatusText())}</p>
+        <p class="muted">${esc(presenceText())}</p>
       </div>
     </div>
     <div class="row">
@@ -786,6 +888,7 @@ function renderSettings() {
       ${switchRow('voiceOn', 'Voice', 'Play words with speech synthesis')}
       ${switchRow('autoPlay', 'Auto-play audio', 'Speak words when they appear')}
       ${switchRow('listening', 'Listening questions', 'Hear a word, then pick or type it')}
+      ${switchRow('publish', 'Show XP on Rotur', 'Puts your XP and streak on your Rotur profile while lern is open')}
       <div class="setrow">
         <div class="grow"><p>Voice speed</p></div>
         <div class="sand-segmented">${rates}</div>
@@ -837,8 +940,16 @@ document.getElementById('app').addEventListener('click', e => {
   else if (act === 'start') startLesson(Number(v));
   else if (act === 'placement') startPlacement();
   else if (act === 'lang') { store.lang = v; persist(); go('home'); }
-  else if (act === 'toggle') { store.settings[v] = !store.settings[v]; persist(); render(); }
-  else if (act === 'rate') { store.settings.rate = Number(v); persist(); render(); }
+  else if (act === 'toggle') {
+    store.settings[v] = !store.settings[v];
+    store.settingsAt = Date.now();
+    persist();
+    if (v === 'publish') {
+      if (store.settings.publish) startPresence(); else stopPresence();
+    }
+    render();
+  }
+  else if (act === 'rate') { store.settings.rate = Number(v); store.settingsAt = Date.now(); persist(); render(); }
   else if (act === 'testVoice') speak(langs[store.lang].sample);
   else if (act === 'reset') {
     if (!resetArm) { resetArm = true; render(); return; }

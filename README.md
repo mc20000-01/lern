@@ -39,16 +39,35 @@ Signed-out visitors get the sign-in gate; every lesson, setting and save path is
 Progress is stored on the person's Rotur account, not in this repo:
 
 - bag (storage ID): `lern-progress`
-- key: `save`, one JSON object per account holding `xp`, `streak`, `lastDay`, `lang` and per-unit `progress`
+- key: `save`, one JSON object per account holding `xp`, `streak`, `lastDay`, `lang`, per-unit `progress` and `settings`
 - permissions: the SDK asks for `storage:view` when loading and `storage:manage` when saving
 
 Local `localStorage` is only a cache, keyed `lern:<user id>`, so two accounts on one browser never see
 each other's course. On sign-in the cache and the cloud save are merged by taking the highest count per
-unit, so an older device cannot erase newer progress. Device preferences (voice, speed, pronunciation)
-stay local on purpose.
+unit, so an older device cannot erase newer progress.
+
+Voice, speed, pronunciation and the other settings sync too. They are one object with a `settingsAt`
+stamp, and the newer stamp wins, so a device that just changed a setting is not overridden by an older
+save; a fresh device picks up the account's settings.
 
 Saves are debounced, retried on the next change, and a refused or failed write only sets a "Not saved"
-note in Settings; it never blocks a lesson.
+note in Settings; it never blocks a lesson. The home header shows the signed-in avatar and a save chip
+(Saved / Saving / Not saved).
+
+## Showing XP on the Rotur profile
+
+While signed in, lern puts XP and streak on the person's Rotur profile as an activity card:
+
+```js
+rotur.socket.setPlaying("lern", { title: "Practicing on lern", status: `${xp} XP - ${streak} day streak`, url: "https://lern.sdisk.us" });
+```
+
+- This needs the status socket (`rotur.connectSocket()`), so the person shows as online and the card
+  disappears when the tab closes or they sign out.
+- The card is refreshed after every successful save and removed on sign-out.
+- Settings has a "Show XP on Rotur" switch (on by default) that stops the socket and removes the card.
+- App badges are not used: granting them needs the apps API with the app secret, which a static page
+  must not have.
 
 ### The app secret
 
