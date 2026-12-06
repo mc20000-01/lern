@@ -217,6 +217,36 @@ const langs = {
         ['五', 'wǔ', 'five'], ['六', 'liù', 'six'], ['七', 'qī', 'seven'], ['八', 'bā', 'eight'],
         ['九', 'jiǔ', 'nine'], ['十', 'shí', 'ten']
       ]),
+      mk('hanzi1', 'Hanzi: nature', '日 月 火 and more', [
+        ['日', 'rì', 'sun or day'], ['月', 'yuè', 'moon or month'], ['火', 'huǒ', 'fire'],
+        ['木', 'mù', 'wood'], ['金', 'jīn', 'gold'], ['土', 'tǔ', 'earth'],
+        ['山', 'shān', 'mountain'], ['川', 'chuān', 'river'], ['石', 'shí', 'stone']
+      ]),
+      mk('hanzi2', 'Hanzi: people', '女 男 子 and family', [
+        ['女', 'nǚ', 'woman'], ['男', 'nán', 'man'], ['子', 'zǐ', 'child'],
+        ['父', 'fù', 'father'], ['母', 'mǔ', 'mother'], ['友', 'yǒu', 'friend'],
+        ['王', 'wáng', 'king'], ['民', 'mín', 'people']
+      ]),
+      mk('hanzi3', 'Hanzi: time', '时 分 今 明 昨', [
+        ['时', 'shí', 'hour'], ['分', 'fēn', 'minute'], ['今', 'jīn', 'now'],
+        ['明', 'míng', 'bright'], ['昨', 'zuó', 'yesterday'], ['天', 'tiān', 'sky or day'],
+        ['星', 'xīng', 'star'], ['早', 'zǎo', 'early']
+      ]),
+      mk('hanzi4', 'Hanzi: directions', '上 下 中 外 左 右', [
+        ['上', 'shàng', 'up'], ['下', 'xià', 'down'], ['中', 'zhōng', 'middle'],
+        ['外', 'wài', 'outside'], ['左', 'zuǒ', 'left'], ['右', 'yòu', 'right'],
+        ['东', 'dōng', 'east'], ['西', 'xī', 'west']
+      ]),
+      mk('hanzi5', 'Hanzi: body', '目 耳 口 心 力', [
+        ['目', 'mù', 'eye'], ['耳', 'ěr', 'ear'], ['口', 'kǒu', 'mouth'],
+        ['足', 'zú', 'foot'], ['心', 'xīn', 'heart'], ['力', 'lì', 'strength'],
+        ['身', 'shēn', 'body'], ['舌', 'shé', 'tongue']
+      ]),
+      mk('hanzi6', 'Hanzi: actions', '见 食 饮 行 走 买', [
+        ['见', 'jiàn', 'to see'], ['食', 'shí', 'to eat'], ['饮', 'yǐn', 'to drink'],
+        ['行', 'xíng', 'to go'], ['走', 'zǒu', 'to walk'], ['买', 'mǎi', 'to buy'],
+        ['书', 'shū', 'book'], ['写', 'xiě', 'to write']
+      ]),
       mk('greet', 'Greetings', 'Say hello and goodbye', [
         ['你好', 'nǐ hǎo', 'hello'], ['早上好', 'zǎo shang hǎo', 'good morning'],
         ['晚上好', 'wǎn shang hǎo', 'good evening'], ['晚安', 'wǎn ān', 'good night'],
@@ -324,6 +354,38 @@ const langs = {
         ['가', 'ga', 'ga'], ['나', 'na', 'na'], ['다', 'da', 'da'], ['라', 'ra', 'ra'],
         ['마', 'ma', 'ma'], ['바', 'ba', 'ba'], ['사', 'sa', 'sa'], ['아', 'a', 'a'],
         ['자', 'ja', 'ja'], ['하', 'ha', 'ha']
+      ]),
+      mk('hanja1', 'Hanja: nature', '日 月 火 水 with Korean readings', [
+        ['日', 'il', 'sun or day', '일'], ['月', 'wol', 'moon or month', '월'],
+        ['火', 'hwa', 'fire', '화'], ['水', 'su', 'water', '수'],
+        ['木', 'mok', 'tree', '목'], ['金', 'geum', 'gold', '금'],
+        ['土', 'to', 'earth', '토'], ['山', 'san', 'mountain', '산']
+      ]),
+      mk('hanja2', 'Hanja: numbers', '一 二 三 with Korean readings', [
+        ['一', 'il', 'one', '일'], ['二', 'i', 'two', '이'], ['三', 'sam', 'three', '삼'],
+        ['四', 'sa', 'four', '사'], ['五', 'o', 'five', '오'], ['六', 'yuk', 'six', '육'],
+        ['七', 'chil', 'seven', '칠'], ['八', 'pal', 'eight', '팔'],
+        ['九', 'gu', 'nine', '구'], ['十', 'sip', 'ten', '십']
+      ]),
+      mk('hanja3', 'Hanja: people', '人 女 男 子 with Korean readings', [
+        ['人', 'in', 'person', '인'], ['女', 'yeo', 'woman', '여'], ['男', 'nam', 'man', '남'],
+        ['子', 'ja', 'child', '자'], ['父', 'bu', 'father', '부'], ['母', 'mo', 'mother', '모'],
+        ['友', 'u', 'friend', '우'], ['王', 'wang', 'king', '왕']
+      ]),
+      mk('hanja4', 'Hanja: time', '年 時 分 今 with Korean readings', [
+        ['年', 'nyeon', 'year', '년'], ['時', 'si', 'time', '시'], ['分', 'bun', 'minute', '분'],
+        ['今', 'geum', 'now', '금'], ['明', 'myeong', 'bright', '명'], ['昨', 'jak', 'yesterday', '작'],
+        ['春', 'chun', 'spring', '춘'], ['冬', 'dong', 'winter', '동']
+      ]),
+      mk('hanja5', 'Hanja: directions', '上 下 中 外 with Korean readings', [
+        ['上', 'sang', 'up', '상'], ['下', 'ha', 'down', '하'], ['中', 'jung', 'middle', '중'],
+        ['外', 'oe', 'outside', '외'], ['左', 'jwa', 'left', '좌'], ['右', 'u', 'right', '우'],
+        ['東', 'dong', 'east', '동'], ['西', 'seo', 'west', '서']
+      ]),
+      mk('hanja6', 'Hanja: body', '目 耳 口 手 with Korean readings', [
+        ['目', 'mok', 'eye', '목'], ['耳', 'i', 'ear', '이'], ['口', 'gu', 'mouth', '구'],
+        ['手', 'su', 'hand', '수'], ['足', 'jok', 'foot', '족'], ['心', 'sim', 'heart', '심'],
+        ['力', 'ryeok', 'strength', '력'], ['身', 'sin', 'body', '신']
       ]),
       mk('greet', 'Greetings', 'Say hello and goodbye', [
         ['안녕하세요', 'annyeonghaseyo', 'hello'], ['좋은 아침', 'joeun achim', 'good morning'],

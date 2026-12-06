@@ -28,6 +28,7 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
 
 .progress { display: flex; flex-direction: column; gap: 8px; }
 .progress .bar { flex: none; }
+.bar.chart { height: 8px; margin: 6px 0; }
 
 .bar { height: 10px; background: var(--sand-elevated); border-radius: 999px; overflow: hidden; flex: 1; }
 .bar > div { height: 100%; background: var(--theme-primary); transition: width .3s; }

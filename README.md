@@ -2,7 +2,8 @@
 
 Short, phone-sized language and code lessons. Sign in with Rotur and progress follows the account.
 
-Seven courses: Japanese (kana, kanji), Chinese, Korean, JavaScript, Python, Spanish, German.
+Seven courses: Japanese (kana, kanji), Chinese (hanzi), Korean (hangul, hanja), JavaScript, Python,
+Spanish, German.
 
 ## Layout
 
@@ -21,8 +22,10 @@ Course content lives only in `js/data.js`. A unit is built with either:
 - `mkc(id, title, desc, [[code, meaning], ...])` for code courses
 
 Languages with `roman: true` (Japanese, Chinese, Korean) ask for a romanisation when typing
-(romaji, pinyin, romanisation) and show the script in the prompt. Kanji words take a fourth
-value, the kana reading, and accept kana or romaji. Pinyin is compared without tone marks.
+(romaji, pinyin, romanisation) and show the script in the prompt. Kanji and hanja words take a
+fourth value, the reading in kana or hangul, and accept it or the romanisation. Chinese readings
+are the pinyin in the second field, compared without tone marks. Character sections sit after
+the script units: eight kanji units, six hanzi units, six hanja units.
 
 Units unlock in order. A "Mixed review" unit is generated at the top of each path from words in
 units already finished, so it never needs to be added to the data file.
@@ -53,8 +56,8 @@ One compact string, not a JSON tree:
 
 Before the `#`, each `|` part is `<language>-<unit>.<completions>` using indices into `langs`
 and the language's unit list; `r` means the mixed review unit. After the `#`, a small JSON blob
-holds XP, streak, week, current language, settings and the settings stamp. A fresh account is
-`#{"v":2,...}`.
+holds XP, streak, week, current language, settings, the settings stamp and, while a lesson is
+running, a `lesson` snapshot. A fresh account is `#{"v":2,...}`.
 
 Parsing is defensive: unknown tokens, out-of-range indices and missing keys are ignored, and
 older JSON-object saves (`{v:1, xp, progress}`) are still accepted and migrated on the next save.
@@ -78,10 +81,19 @@ home header says `Unencrypted` instead of `Saved`.
 
 ### Autosave
 
-Every progress change (lesson complete, placement, review, language switch, any setting, reset)
-writes the local cache and schedules a cloud save 600 ms later, so bursts collapse into one write.
-A pending save is flushed when the tab is hidden or closed. `Save now` in Settings forces one.
-A refused or failed write only sets a "Not saved" note; lessons keep working.
+Every progress change writes the local cache and schedules a cloud save 600 ms later, so bursts
+collapse into one write: each answered question, lesson completion, placement, review, language
+switch, any setting and a reset. A pending save is flushed when the tab is hidden or closed.
+`Save now` in Settings forces one. A refused or failed write only sets a "Not saved" note;
+lessons keep working.
+
+### Resuming
+
+The `lesson` snapshot is `{l, u, i, h, r, w, q}`: language, unit id, question index, hearts,
+right and wrong counts, and the question list as `kind:wordIndex`. After a reload or on another
+device, sign-in rebuilds the same questions for that unit and continues at the saved index with
+the same hearts. Quitting to the course clears it, and a finished lesson writes no snapshot.
+A lesson you were in wins over the home screen but not over a deep link.
 
 ### Merging
 
@@ -120,10 +132,10 @@ When not in a lesson it reads `lern`, `<language> - 3/39 units`, the weekly XP a
 course. The card is refreshed after each save and removed on sign-out or when the tab closes.
 Settings has a `Show XP on Rotur` switch (on by default, synced).
 
-`Friends this week` lists Rotur friends with their weekly XP, read from the public
-`GET /v3/status/live?name=` route (no extra permission) and parsed from the activity's `lern`
-field, falling back to the `NN XP this week` text. Friends appear only while lern is open in
-their browser.
+`Friends this week` lists Rotur friends with their weekly XP as a bar chart (each bar scaled to
+the highest in the list), read from the public `GET /v3/status/live?name=` route (no extra
+permission) and parsed from the activity's `lern` field, falling back to the `NN XP this week`
+text. Friends appear only while lern is open in their browser.
 
 Badges are different: Rotur only lets a server grant them. `worker/` does that from XP. See
 `worker/README.md`. Without the worker URL set, lern skips badge syncing.

@@ -142,6 +142,7 @@ function serializeSave() {
     weekStart: store.weekStart || '', weekXp: store.weekXp || 0,
     lang: store.lang, settingsAt: store.settingsAt || 0, settings: store.settings,
     placed: keys.map((k, i) => (store.progress[k] && store.progress[k].placed ? i : -1)).filter(i => i >= 0),
+    ...(lessonSnapshot() ? { lesson: lessonSnapshot() } : {}),   // reload picks the lesson back up
     order: keys   // keeps the indices meaningful if courses are reordered later
   };
   return parts.join('|') + '#' + JSON.stringify(meta);
@@ -176,6 +177,7 @@ function parseSave(raw) {
     p.done[id] = Number(m[3]);
   });
   if (!langs[out.lang]) out.lang = 'ja';
+  if (meta.lesson) out.lesson = meta.lesson;
   return out;
 }
 
@@ -262,6 +264,7 @@ async function pushCloud() {
 
 let presence = 'off';   // off | connecting | live | error
 let lessonStartedAt = 0;
+let pendingResume = null;   // unfinished lesson restored from the account save
 
 function unitLink(id) { return `${SITE}/#/${store.lang}/${id}`; }
 
@@ -397,6 +400,7 @@ async function hydrate() {
   try {
     const remote = await readRemote(await rotur.storage.getKey(BAG, CLOUD_KEY));
     if (remote) {
+      if (remote.lesson) pendingResume = remote.lesson;
       const before = serializeSave();
       store = mergeStores(store, remote);
       persistLocal();
@@ -441,7 +445,9 @@ async function signInChanged(next) {
   render();
   await hydrate();
   startPresence();
-  applyDeepLink();
+  const opened = applyDeepLink();
+  if (!opened && pendingResume) resumeLesson(pendingResume);
+  pendingResume = null;
 }
 
 async function doSignIn() {
@@ -720,6 +726,53 @@ function startLesson(i) {
   setHash('/' + store.lang + '/' + unit.id);
   pushActivity();
 }
+
+/* Snapshot of the running lesson: question kind plus the word's position in
+   the unit, so a reload rebuilds the same questions. */
+function lessonSnapshot() {
+  if (view !== 'lesson' || !lesson || lesson.mode !== 'lesson') return null;
+  const unit = courseUnits()[lesson.unitIndex];
+  if (!unit) return null;
+  const qs = lesson.qs.map(q => {
+    const wi = unit.words.indexOf(q.word);
+    return wi < 0 ? '' : `${q.kind}:${wi}`;
+  }).filter(Boolean);
+  if (!qs.length) return null;
+  return {
+    l: store.lang, u: unit.id, i: lesson.i,
+    h: lesson.hearts, r: lesson.right, w: lesson.wrong, q: qs
+  };
+}
+
+function resumeLesson(snap) {
+  if (!snap || !snap.u) return false;
+  const key = snap.l && langs[snap.l] ? snap.l : store.lang;
+  store.lang = key;
+  const list = courseUnits();
+  const idx = list.findIndex(u => u.id === snap.u);
+  if (idx < 0 || !isOpen(idx)) return false;
+  const unit = list[idx];
+  const qs = (Array.isArray(snap.q) ? snap.q : [])
+    .map(tok => {
+      const m = /^(tr2en|hear|en2tr|listen|type):(\d+)$/.exec(String(tok));
+      const w = m ? unit.words[Number(m[2])] : null;
+      return w ? makeQuestion(m[1], w, unit.words) : null;
+    })
+    .filter(Boolean);
+  if (qs.length < 4) return false;
+  lessonStartedAt = Date.now();
+  newLesson('lesson', qs, idx);
+  lesson.i = Math.min(Math.max(0, Number(snap.i) || 0), qs.length - 1);
+  lesson.hearts = Math.max(1, Math.min(maxHearts, Number(snap.h) || maxHearts));
+  lesson.right = Number(snap.r) || 0;
+  lesson.wrong = Number(snap.w) || 0;
+  lesson.picked = null;
+  lesson.typed = '';
+  lesson.checked = false;
+  setHash('/' + key + '/' + unit.id);
+  render();
+  return true;
+}
 function startPlacement() {
   if (!user) return;
   newLesson('placement', buildPlacement(), -1);
@@ -752,6 +805,7 @@ function check() {
   }
   const s = store.settings;
   if (s.autoPlay && s.voiceOn && !['listen', 'hear'].includes(q.kind)) speak(q.word.t);
+  persist();   // autosave every answer, so a reload resumes here
   render();
 }
 
@@ -765,6 +819,7 @@ function next() {
     if (lesson.mode === 'placement') finishPlacement(); else finishLesson();
     return;
   }
+  persist();
   render();
 }
 
@@ -1099,6 +1154,7 @@ function renderFriends() {
   };
   const rows = [...friendsState.rows, me]
     .sort((a, b) => (b.week === null ? -1 : b.week) - (a.week === null ? -1 : a.week));
+  const maxWeek = Math.max(1, ...rows.map(r => (r.week === null ? 0 : r.week)));
   const body = friendsState.status === 'error'
     ? `<div class="sand-alert sand-alert-error">${esc(friendsState.error)}</div>`
     : friendsState.status === 'loading' && !friendsState.rows.length
@@ -1111,10 +1167,13 @@ function renderFriends() {
         ? `<img class="avatar" src="${esc(r.avatar)}" alt="">`
         : `<span class="avatar avatar-fb">${icon('user')}</span>`}
       <div class="grow">
-        <h3>${esc(r.name)}${r.me ? ' (you)' : ''}</h3>
+        <div class="row">
+          <h3 class="grow">${esc(r.name)}${r.me ? ' (you)' : ''}</h3>
+          <span class="muted">${r.week === null ? '-' : r.week} XP</span>
+        </div>
+        <div class="bar chart"><div style="width:${Math.round(((r.week || 0) / maxWeek) * 100)}%"></div></div>
         <p class="muted">${r.unit ? esc(r.unit) : r.week === null ? 'No lern activity right now' : 'Practising on lern'}</p>
       </div>
-      <span class="sand-chip">${icon('zap')} ${r.week === null ? '-' : r.week} XP</span>
     </div>`).join('');
   return `
     <div class="top">
