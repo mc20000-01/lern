@@ -146,8 +146,8 @@ issued at the caller's current XP. It grades the text answers against the course
 twice, and replaying a finished ticket returns the same total rather than more. The response
 includes a new proof and the new `traced` count, which the page stores in its next save.
 
-No worker configured means the old fully local lesson engine: everything still works, but the
-page itself awards XP (`Unencrypted`, no badges).
+No worker configured means the local lesson engine: the same units and trace questions still
+work, but the page itself awards XP (`Unencrypted`, no badges).
 
 ### Merging
 

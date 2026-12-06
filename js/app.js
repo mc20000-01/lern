@@ -784,8 +784,10 @@ function buildLesson(unit) {
   const ws = shuffle(unit.words);
   const qs = [];
   for (let i = 0; i < lessonLength; i++) {
-    const kind = kinds[(i + Math.floor(i / ws.length)) % kinds.length];
-    qs.push(makeQuestion(kind, ws[i % ws.length], unit.words));
+    const w = ws[i % ws.length];
+    const trace = i % 5 === 4 && canAnimate(w);
+    const kind = trace ? 'trace' : kinds[(i + Math.floor(i / ws.length)) % kinds.length];
+    qs.push(makeQuestion(kind, w, unit.words));
   }
   return qs;
 }
@@ -815,7 +817,7 @@ function newLesson(mode, qs, unitIndex, token, words) {
   lesson = {
     mode, qs, unitIndex, token: token || '', unitWords: words || null, first: {},
     i: 0, picked: null, typed: '', checked: false, correct: false,
-    right: 0, wrong: 0, hearts: maxHearts, requeued: 0, spoken: -1, results: {}, hint: false,
+    right: 0, wrong: 0, traces: 0, hearts: maxHearts, requeued: 0, spoken: -1, results: {}, hint: false,
     trace: false, traceDone: false, tracedExtra: 0, finishing: false
   };
   view = 'lesson';
@@ -958,6 +960,7 @@ function lessonSnapshot() {
     m: 'l', l: store.lang, u: unit.id, i: lesson.i,
     h: lesson.hearts, r: lesson.right, w: lesson.wrong, q: qs,
     ...(lesson.token ? { t: lesson.token } : {}),
+    ...(lesson.traces ? { tr: lesson.traces } : {}),
     ...(lesson.tracedExtra ? { tx: lesson.tracedExtra } : {}),
     a: Object.keys(lesson.first || {}).map(k => [Number(k), String(lesson.first[k]).slice(0, 300)])
   };
@@ -1007,6 +1010,7 @@ function resumeLesson(snap) {
   lesson.hearts = Math.max(1, Math.min(maxHearts, Number(snap.h) || maxHearts));
   lesson.right = Number(snap.r) || 0;
   lesson.wrong = Number(snap.w) || 0;
+  lesson.traces = Math.max(0, Math.min(10, Number(snap.tr) || 0));
   lesson.tracedExtra = Math.max(0, Math.min(200, Number(snap.tx) || 0));
   (Array.isArray(snap.a) ? snap.a : []).forEach(row => {
     if (Array.isArray(row) && row.length === 2) lesson.first[row[0]] = String(row[1]).slice(0, 300);
@@ -1097,6 +1101,7 @@ function answerTrace(done) {
   const q = cur();
   if (!q || q.kind !== 'trace') return;
   lesson.first[lesson.i] = done ? '1' : '0';
+  if (done) lesson.traces = (lesson.traces || 0) + 1;
   lesson.checked = true;
   lesson.correct = !!done;
   persist();
@@ -1167,8 +1172,11 @@ async function finishLesson() {
       return;
     }
   } else {
-    gained = lesson.right * 10;
+    gained = lesson.right * 10 + (lesson.traces || 0) * 5;
     right = lesson.right;
+    info.traces = lesson.traces || 0;
+    store.traced = (store.traced || 0) + (lesson.traces || 0)
+      + Math.min(20, lesson.tracedExtra || 0);
     addXp(gained);
   }
 

@@ -101,6 +101,9 @@ function checkLesson(snap, legacy) {
         if (!isInt(ref[1]) || ref[1] < 0 || ref[1] > 500) return "review word is malformed";
       }
     }
+    if (snap.tr !== undefined && (!isInt(snap.tr) || snap.tr < 0 || snap.tr > 10)) {
+      return "lesson trace count is out of range";
+    }
     if (snap.tx !== undefined && (!isInt(snap.tx) || snap.tx < 0 || snap.tx > 200)) {
       return "practice trace count is out of range";
     }

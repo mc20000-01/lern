@@ -18,7 +18,7 @@ const appSource = readFileSync(new URL("../js/app.js", import.meta.url), "utf8")
 const USER = "tester";
 const SECRET = "test-session-secret";
 
-export async function makeHarness() {
+export async function makeHarness(opts = {}) {
   let timers = [];
   let timerId = 0;
   let mode = "ok";
@@ -195,8 +195,8 @@ export async function makeHarness() {
   }
 
   const win = {
-    LERN_SAVE_API: "https://worker.test",
-    LERN_BADGE_API: "https://worker.test/badges",
+    LERN_SAVE_API: opts.saveApi === undefined ? "https://worker.test" : opts.saveApi,
+    LERN_BADGE_API: opts.badgeApi === undefined ? "https://worker.test/badges" : opts.badgeApi,
     Rotur: FakeRotur,
     addEventListener() {},
     HanziWriter: {

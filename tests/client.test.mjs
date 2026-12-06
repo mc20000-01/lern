@@ -60,6 +60,28 @@ async function playCheckedLesson(h, id) {
   return { sawTrace };
 }
 
+test("without a worker, tracing is still a 5 XP lesson question", async () => {
+  const h = await makeHarness({ saveApi: "", badgeApi: "" });
+  await h.signIn();
+  h.get("store.lang = 'zh'");
+  const idx = h.get("courseUnits().findIndex(u => u.words.length >= 10 && u.words.every(w => w.hint && w.t.length === 1))");
+  assert.ok(idx >= 0, "no all-character unit to test");
+  await h.get(`startLesson(${idx})`);
+  assert.equal(h.get("view"), "lesson");
+  const traces = h.get("lesson.qs.map((q, i) => q.kind === 'trace' ? i : -1).filter(i => i >= 0)");
+  assert.equal(traces.length, 2);
+  for (const i of traces) {
+    h.get(`lesson.i = ${i}; lesson.checked = false`);
+    h.get("answerTrace(true)");
+  }
+  h.get("lesson.i = 10; lesson.right = 8");
+  await h.get("finishLesson()");
+  assert.equal(h.get("view"), "done");
+  assert.equal(h.get("store.xp"), 90);
+  assert.equal(h.get("store.traced"), 2);
+  assert.equal(h.get("info.gained"), 90);
+});
+
 test("a pre-proof save migrates once with its old sealed blob", async () => {
   const h = await makeHarness();
   const legacy = "0-0.1#" + JSON.stringify({
