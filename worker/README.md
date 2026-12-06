@@ -1,10 +1,12 @@
 # lern worker
 
-Two jobs that cannot be done safely in a static page:
+Three jobs that cannot be done safely in a static page:
 
 - `POST /badges` grants Rotur badges for XP milestones (needs the app secret).
 - `POST /seal` and `POST /open` encrypt and decrypt the compact progress string, so the key
   never reaches the browser.
+- Both save routes validate the progress before accepting it, so a hand-written or edited save
+  with impossible numbers is refused with `422` instead of being stored.
 
 Every route needs a signed-in Rotur caller, checked with `roturSession`.
 
@@ -63,6 +65,16 @@ its value, or generate another with `openssl rand -base64 32 | tr '+/' '-_' | tr
 Saves are sealed with the caller's username bound in as additional data, so one account's blob
 cannot be opened by another.
 
+Course shape for validation lives in `worker/courses.js`. It is generated, not edited by hand;
+rerun it whenever units are added or removed in `js/data.js`:
+
+```sh
+node worker/sync-courses.mjs
+```
+
+If the shape is stale, saves that use the new units are refused until the worker is redeployed
+with the regenerated file.
+
 To rotate the key without losing saves: set `PROGRESS_KEY` to the new value and put the previous
 one in `PROGRESS_KEY_OLD`. New saves are sealed with the new key, and `/open` falls back to the
 old key so existing saves still load and get re-sealed on their next save. Remove
@@ -93,6 +105,30 @@ are compact but unencrypted (the header says `Unencrypted`) and badges are skipp
 2. The XP value is validated (`0 <= xp <= 10000000`).
 3. `RoturApp.badges.progress("xp", username, { progress: xp })` sets, never increments,
    so replaying a request cannot inflate a badge. Only that app's users can receive it.
+
+`POST /seal` and `POST /open` run `validateSave` from `progress.js` on the plaintext:
+
+- the progress grammar, course indices and unit bounds must match `courses.js`;
+- `xp` must be a multiple of 10 and no more than 100 XP per lifetime finished lesson
+  (`practiced`), which is the most a lesson can pay;
+- weekly XP, daily XP and the streak must fit inside the total;
+- metadata may only contain the fields the page writes, with the right types;
+- a running-lesson snapshot must have a known mode, language, unit and question shapes.
+
+`/open` gives saves sealed before `practiced` existed one derived from their XP, so those still
+load and are re-sealed in the new shape. `/seal` is strict.
+
+### What this can and cannot stop
+
+It stops edited numbers that do not hang together: local-storage XP changes, impossible totals,
+a completion in a unit that does not exist, invented days, fields the page never writes. Those
+requests get `422` and nothing is stored.
+
+It cannot prove the answers were really given, because the browser still reports the lesson
+counts. Someone who signs in and writes a fully consistent save for lessons they never played
+will pass. Real prevention means moving lesson issuing and grading into the worker (questions,
+answers and XP all server-side), which also removes offline play; that is the next step if the
+XP leaderboard ever needs to be cheat-proof.
 
 `GET /v3/apps/:app/badges` lists the definitions; profiles show the badge as
 `<app slug>:xp`.

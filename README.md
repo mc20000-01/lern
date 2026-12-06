@@ -28,9 +28,12 @@ are the pinyin in the second field, compared without tone marks. Character secti
 the script units: eight kanji units, six hanzi units, six hanja units.
 
 Hanzi and hanja words also carry a `hint`: stroke count plus radical or components, for example
-`4 strokes · 日 + 月`. A "Stroke and radical hint" button in the lesson reveals it on request;
-units without a hint simply show no button. Hints are assigned from `CJK_HINTS` in `js/data.js`
-by character, so the same character has the same note in both courses.
+`4 strokes · 日 + 月`. A "Show stroke order" button in the lesson animates the character stroke
+by stroke instead, using [Hanzi Writer](https://hanziwriter.org) and its Make Me a Hanzi data
+from jsDelivr; the radical note stays below it as a caption. The library loads lazily on the
+first hint, and if it cannot load the lesson falls back to the note. Units without a hint show
+no button. Hints are assigned from `CJK_HINTS` in `js/data.js` by character, so the same
+character has the same note in both courses.
 
 Units unlock in order. A "Mixed review" unit is generated at the top of each path from words in
 units already finished, so it never needs to be added to the data file.
@@ -61,8 +64,9 @@ One compact string, not a JSON tree:
 
 Before the `#`, each `|` part is `<language>-<unit>.<completions>` using indices into `langs`
 and the language's unit list; `r` means the mixed review unit. After the `#`, a small JSON blob
-holds XP, streak, week, daily XP, current language, settings, the settings stamp and, while a
-lesson is running, a `lesson` snapshot. A fresh account is `#{"v":2,...}`.
+holds XP, the lifetime count of finished lessons (`practiced`), streak, week, daily XP, current
+language, settings, the settings stamp and, while a lesson is running, a `lesson` snapshot. A
+fresh account is `#{"v":2,...}`.
 
 Parsing is defensive: unknown tokens, out-of-range indices and missing keys are ignored, and
 older JSON-object saves (`{v:1, xp, progress}`) are still accepted and migrated on the next save.
@@ -75,14 +79,26 @@ add new units at the end of a course, or bump the version and migrate.
 With the worker configured, the string is encrypted before it reaches storage:
 
 1. the page posts it to `POST /seal`;
-2. the worker encrypts it with AES-GCM, keyed by `PROGRESS_KEY` (server-side secret) and bound
-   to the caller's username;
-3. only `{ v: 2, sealed: "<iv>.<ciphertext>" }` is written to Rotur storage;
-4. loading sends it to `POST /open` and gets the string back.
+2. the worker checks the progress string against the real courses (see `worker/progress.js`),
+   and answers `422` if it cannot be a real save;
+3. a valid string is encrypted with AES-GCM, keyed by `PROGRESS_KEY` (server-side secret) and
+   bound to the caller's username;
+4. only `{ v: 2, sealed: "<iv>.<ciphertext>" }` is written to Rotur storage;
+5. loading sends it to `POST /open`, which checks it again before returning it.
+
+A save the worker refuses is never uploaded and never falls back to plaintext; the header shows
+`Save blocked` and the local copy is kept. A sealed save already on the account that fails the
+check is not merged: the page keeps its own copy and writes that back on the next save.
 
 A password shipped in the page would not be encryption from anyone who can read the JS, so the
 key lives only on the worker. Without the worker, saves are still compact but plaintext, and the
 home header says `Unencrypted` instead of `Saved`.
+
+Validation rejects unknown units, bad types, impossible weeks or streaks, repeated entries and
+XP beyond what the player's finished lessons could pay. It cannot prove the lessons were really
+played: the client reports the counts. For progress that the server itself cannot be talked out
+of, the worker would have to issue the questions and grade them; the current split is documented
+in `worker/README.md`.
 
 ### Autosave
 
@@ -108,6 +124,7 @@ On sign-in the cache and the account save are merged:
 
 - per unit, the highest completion count wins;
 - weekly XP comes from the newer week;
+- `practiced` (lifetime lessons) keeps the highest count, since a reset never lowers it;
 - settings come from the newer `settingsAt` stamp;
 - a merged result that differs from what the account held is pushed back.
 
@@ -144,6 +161,9 @@ scaled to the highest day in the list, empty days dimmed), read from the public
 `GET /v3/status/live?name=` route (no extra permission) and parsed from the activity's `lern`
 field, falling back to the `NN XP this week` text and a single weekly bar when a friend has no
 daily history. Friends appear only while lern is open in their browser.
+
+The home screen shows the player's own last seven days (UTC) as one bar per day with the day's
+XP, plus the seven-day total, from the same `days` history.
 
 Badges are different: Rotur only lets a server grant them. `worker/` does that from XP. See
 `worker/README.md`. Without the worker URL set, lern skips badge syncing.

@@ -33,6 +33,25 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
 .spark span { flex: 1; min-height: 2px; border-radius: 2px; background: var(--theme-primary); }
 .spark span.off { background: var(--sand-elevated); }
 
+.week { display: flex; flex-direction: column; gap: 4px; }
+.week-bars { display: flex; align-items: flex-end; gap: 6px; margin-top: 4px; }
+.week-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.week-bar { width: 100%; max-width: 28px; border-radius: 4px; background: var(--theme-primary); transition: height .3s; }
+.week-bar.off { background: var(--sand-elevated); }
+.week-val { font-size: 10px; line-height: 1; color: var(--sand-text-secondary); }
+.week-day { font-size: 11px; line-height: 1; color: var(--sand-text-secondary); }
+
+.strokes-card { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.strokes {
+  width: 148px; height: 148px; display: flex; align-items: center; justify-content: center;
+  border-radius: 12px; background-color: var(--sand-elevated);
+  background-image:
+    linear-gradient(var(--sand-border-subtle) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sand-border-subtle) 1px, transparent 1px);
+  background-size: 100% 50%, 50% 100%;
+}
+.strokes svg { display: block; }
+
 .bar { height: 10px; background: var(--sand-elevated); border-radius: 999px; overflow: hidden; flex: 1; }
 .bar > div { height: 100%; background: var(--theme-primary); transition: width .3s; }
 

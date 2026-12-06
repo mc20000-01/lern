@@ -9,7 +9,7 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 
 function defaults() {
   return {
-    xp: 0, streak: 0, lastDay: '', lang: 'ja', progress: {}, settingsAt: 0,
+    xp: 0, practiced: 0, streak: 0, lastDay: '', lang: 'ja', progress: {}, settingsAt: 0,
     weekStart: '', weekXp: 0, days: {},
     settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1, publish: true }
   };
@@ -23,6 +23,12 @@ function normalize(saved) {
     progress: (saved && saved.progress) || {}
   };
   if (!langs[merged.lang]) merged.lang = 'ja';
+  // Lesson count for the save validator. Older saves predate it, so infer the
+  // smallest number that can account for their XP rather than blocking them.
+  if (!Number.isFinite(merged.practiced)) {
+    merged.practiced = Math.max(0, Math.ceil((Number(merged.xp) || 0) / 100));
+  }
+  merged.practiced = Math.max(0, Math.floor(merged.practiced));
   return merged;
 }
 
@@ -79,6 +85,8 @@ function userKey(u) { return String((u && (u.id || u.user_id)) || ''); }
 function mergeStores(a, b) {
   const out = { ...defaults(), ...(a || {}) };
   out.xp = Math.max(a.xp || 0, b.xp || 0);
+  // Finished lessons are a lifetime count, so they never shrink on a reset.
+  out.practiced = Math.max(a.practiced || 0, b.practiced || 0);
   out.streak = Math.max(a.streak || 0, b.streak || 0);
   out.lastDay = (a.lastDay || '') > (b.lastDay || '') ? a.lastDay : b.lastDay;
   // Weekly XP belongs to one week; keep the numbers from the newer week.
@@ -143,7 +151,8 @@ function serializeSave() {
   });
   const meta = {
     v: 2,
-    xp: store.xp, streak: store.streak, lastDay: store.lastDay,
+    xp: store.xp, practiced: store.practiced || 0,
+    streak: store.streak, lastDay: store.lastDay,
     weekStart: store.weekStart || '', weekXp: store.weekXp || 0, days: store.days || {},
     lang: store.lang, settingsAt: store.settingsAt || 0, settings: store.settings,
     placed: keys.map((k, i) => (store.progress[k] && store.progress[k].placed ? i : -1)).filter(i => i >= 0),
@@ -161,9 +170,13 @@ function parseSave(raw) {
   let meta;
   try { meta = JSON.parse(metaPart); } catch (e) { return null; }
   const out = defaults();
-  ['xp', 'streak', 'lastDay', 'weekStart', 'weekXp', 'settingsAt', 'lang'].forEach(f => {
+  ['xp', 'practiced', 'streak', 'lastDay', 'weekStart', 'weekXp', 'settingsAt', 'lang'].forEach(f => {
     if (meta[f] !== undefined) out[f] = meta[f];
   });
+  if (!Number.isFinite(out.practiced)) {
+    out.practiced = Math.max(0, Math.ceil((Number(out.xp) || 0) / 100));
+  }
+  out.practiced = Math.max(0, Math.floor(out.practiced));
   out.days = meta.days && typeof meta.days === 'object' ? meta.days : {};
   out.settings = { ...defaults().settings, ...(meta.settings || {}) };
   out.progress = {};
@@ -193,6 +206,15 @@ function parseSave(raw) {
 
 function saveApi(path) { return SAVE_API.replace(/\/$/, '') + path; }
 
+/* A 422 means the worker read the progress and refused it. That must not fall
+   back to an unencrypted save, which would put the invalid numbers on the
+   account anyway. */
+function saveError(res, body, fallback) {
+  const err = new Error((body && body.error) || fallback);
+  err.rejected = !!(res && (res.status === 422 || (body && body.code === 'invalid_progress')));
+  return err;
+}
+
 async function sealSave(plain) {
   const res = await rotur.fetch(saveApi('/seal'), {
     method: 'POST',
@@ -200,7 +222,7 @@ async function sealSave(plain) {
     body: JSON.stringify({ data: plain })
   });
   const body = res && typeof res.json === 'function' ? await res.json() : null;
-  if (!body || typeof body.sealed !== 'string') throw new Error('could not seal save');
+  if (!body || typeof body.sealed !== 'string') throw saveError(res, body, 'could not seal save');
   return body.sealed;
 }
 
@@ -211,7 +233,7 @@ async function openSave(sealed) {
     body: JSON.stringify({ sealed })
   });
   const body = res && typeof res.json === 'function' ? await res.json() : null;
-  if (!body || typeof body.data !== 'string') throw new Error('could not open save');
+  if (!body || typeof body.data !== 'string') throw saveError(res, body, 'could not open save');
   return body.data;
 }
 
@@ -232,7 +254,8 @@ async function readRemote(raw) {
 
 function scheduleCloudSave() {
   if (!rotur || !user) return;
-  saveState = 'saving';
+  // Keep a blocked-save notice visible until the replacement save lands.
+  if (saveState !== 'rejected') saveState = 'saving';
   clearTimeout(cloudTimer);
   cloudTimer = setTimeout(pushCloud, 600);
 }
@@ -248,7 +271,14 @@ async function pushCloud() {
       value = { v: 2, sealed: await sealSave(plain), at: Date.now() };
       encrypted = true;
     } catch (e) {
-      value = null;   // fall back below; the failure is shown as "Unencrypted"
+      if (e && e.rejected) {
+        // Keep the lesson playable and the local copy, but never upload a save
+        // the worker has already refused.
+        saveState = 'rejected';
+        if (view === 'settings' || view === 'home') render();
+        return;
+      }
+      value = null;   // network trouble: fall back below and show "Unencrypted"
     }
   }
   if (!value) value = { v: 2, data: plain, at: Date.now() };
@@ -298,6 +328,21 @@ function weekSeries() {
   for (let i = 0; i < 7; i++) {
     const key = new Date(base + i * 864e5).toISOString().slice(0, 10);
     out.push((store.days && store.days[key]) || 0);
+  }
+  return out;
+}
+
+/* The last seven UTC days, newest last, for the home card. */
+function last7() {
+  const names = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const out = [];
+  for (let i = 6; i >= 0; i--) {
+    const key = dayKey(i);
+    out.push({
+      key,
+      label: names[new Date(key + 'T00:00:00Z').getUTCDay()],
+      xp: (store.days && store.days[key]) || 0
+    });
   }
   return out;
 }
@@ -423,6 +468,7 @@ function saveStatusText() {
     saving: 'Saving...',
     saved: 'Saved to your Rotur account',
     plain: 'Saved, not encrypted: set window.LERN_SAVE_API to seal saves on the worker',
+    rejected: 'The save failed the server check, so it was not uploaded. This device keeps its own copy.',
     error: 'Not saved. Allow storage access for lern, then save again.'
   }[saveState] || '';
 }
@@ -437,6 +483,7 @@ async function hydrate() {
       if (remote.lesson) pendingResume = remote.lesson;
       const before = serializeSave();
       store = mergeStores(store, remote);
+      pruneDays();
       persistLocal();
       saveState = 'saved';
       // the merged result may be newer than what the account held
@@ -446,7 +493,14 @@ async function hydrate() {
       scheduleCloudSave();
     }
   } catch (e) {
-    saveState = 'error';
+    if (e && e.rejected) {
+      // The account's blob failed validation. Do not merge it; replace it with
+      // this device's copy on the next autosave.
+      saveState = 'rejected';
+      scheduleCloudSave();
+    } else {
+      saveState = 'error';
+    }
   }
   if (view === 'home' || view === 'settings') render();
 }
@@ -909,6 +963,7 @@ function finishLesson() {
   const was = p.done[u.id] || 0;
   const gained = lesson.right * 10;
   addXp(gained);
+  store.practiced = (store.practiced || 0) + 1;
   p.done[u.id] = was + 1;
   if (store.lastDay !== today()) {
     const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
@@ -956,6 +1011,7 @@ function saveChip() {
     saving: ['cloud', 'Saving'],
     saved: ['check', 'Saved'],
     plain: ['alert-triangle', 'Unencrypted'],
+    rejected: ['shield-alert', 'Save blocked'],
     error: ['alert-triangle', 'Not saved']
   };
   const [ic, label] = map[saveState] || map.idle;
@@ -990,6 +1046,20 @@ function renderHome() {
     </button>`;
   }).join('');
   const words = base.reduce((n, u) => n + u.words.length, 0);
+  const days = last7();
+  const dayMax = Math.max(1, ...days.map(d => d.xp));
+  const dayTotal = days.reduce((n, d) => n + d.xp, 0);
+  const weekCard = `<div class="sand-card week">
+    <div class="row">
+      <p class="grow">Your last 7 days</p>
+      <p class="muted">${dayTotal} XP</p>
+    </div>
+    <div class="week-bars">${days.map(d => `<div class="week-col" title="${d.key}: ${d.xp} XP">
+      <span class="week-val">${d.xp || ''}</span>
+      <span class="week-bar ${d.xp ? '' : 'off'}" style="height:${Math.max(3, Math.round((d.xp / dayMax) * 44))}px"></span>
+      <span class="week-day">${d.label}</span>
+    </div>`).join('')}</div>
+  </div>`;
   const placement = p.placed
     ? ''
     : `<div class="sand-card unit">
@@ -1030,6 +1100,7 @@ function renderHome() {
       <div class="bar"><div style="width:${stats.pct}%"></div></div>
       <p class="muted">${base.length} units, ${words} ${isCode() ? 'items' : 'words'}</p>
     </div>
+    ${weekCard}
     <div class="sand-card unit">
       <div class="grow">
         <h3>Friends this week</h3>
@@ -1056,6 +1127,65 @@ function reveal(w) {
   if (!withPron) return `${w.t} - ${w.en}`;
   if (w.kana) return `${w.t} (${w.kana}) - ${w.en}`;
   return `${w.t} (${w.p}) - ${w.en}`;
+}
+
+/* ---- Stroke order -------------------------------------------------------
+   For a single Han character the hint is the real stroke order, drawn by
+   Hanzi Writer from the Make Me a Hanzi data. The library and the per-
+   character data load from jsDelivr, and only when a hint is opened. */
+
+const STROKE_SRC = 'https://cdn.jsdelivr.net/npm/hanzi-writer@3.7.3/dist/hanzi-writer.min.js';
+const HANZI = /^[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]$/;
+let strokeLoad = null;
+let strokeSeq = 0;
+
+function canAnimate(w) { return !!w.hint && HANZI.test(w.t); }
+
+function loadStrokes() {
+  if (typeof window !== 'undefined' && window.HanziWriter) return Promise.resolve(window.HanziWriter);
+  if (strokeLoad) return strokeLoad;
+  strokeLoad = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = STROKE_SRC;
+    s.async = true;
+    s.onload = () => (window.HanziWriter ? resolve(window.HanziWriter) : reject(new Error('no Hanzi Writer')));
+    s.onerror = () => reject(new Error('stroke data did not load'));
+    document.head.appendChild(s);
+  });
+  return strokeLoad;
+}
+
+async function mountStrokes() {
+  if (view !== 'lesson' || !lesson || !lesson.hint) return;
+  if (typeof document.querySelectorAll !== 'function') return;
+  const boxes = Array.prototype.slice.call(document.querySelectorAll('[data-hanzi]'));
+  if (!boxes.length) return;
+  const seq = ++strokeSeq;
+  let lib;
+  try {
+    lib = await loadStrokes();
+  } catch (e) {
+    if (seq === strokeSeq) {
+      boxes.forEach(box => { box.innerHTML = '<p class="muted center">Stroke order needs a connection.</p>'; });
+    }
+    return;
+  }
+  if (seq !== strokeSeq) return;
+  boxes.forEach((box, n) => {
+    const char = box.getAttribute('data-hanzi');
+    if (!char) return;
+    box.innerHTML = '';
+    try {
+      const writer = lib.create(box, char, {
+        width: 132, height: 132, padding: 8, showOutline: true,
+        strokeColor: '#efbcd5', radicalColor: '#9ad0c2',
+        strokeAnimationSpeed: 0.9, delayBetweenStrokes: 130
+      });
+      setTimeout(() => writer.animateCharacter(), n * 400);
+    } catch (e) {
+      box.innerHTML = '<p class="muted center">Stroke order is unavailable for this character.</p>';
+    }
+  });
 }
 
 function renderLesson() {
@@ -1105,8 +1235,12 @@ function renderLesson() {
     <p class="muted">${esc(q.prompt)}</p>
     <div class="sand-card">${head}</div>
     ${w.hint ? (lesson.hint
-      ? `<div class="sand-alert sand-alert-info">${esc(w.hint)}</div>`
-      : `<button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('lightbulb')} Stroke and radical hint</button>`) : ''}
+      ? `<div class="sand-card strokes-card">
+          ${canAnimate(w) ? `<div class="strokes" data-hanzi="${esc(w.t)}"><p class="muted center">Loading stroke order...</p></div>` : ''}
+          <p class="muted center">${esc(w.hint)}</p>
+          ${canAnimate(w) ? `<button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('rotate-ccw')} Play again</button>` : ''}
+        </div>`
+      : `<button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('pen-tool')} ${canAnimate(w) ? 'Show stroke order' : 'Show hint'}</button>`) : ''}
     ${body}
     ${feedback}
     <div class="push">
@@ -1409,6 +1543,7 @@ function render() {
     const auto = s.autoPlay && (q.kind === 'tr2en' || (q.kind === 'type' && store.lang === 'ja'));
     if (ttsOk && s.voiceOn && lesson.mode === 'lesson' && (forced || auto)) setTimeout(() => speak(q.word.t), 200);
   }
+  if (lesson.hint) mountStrokes();
   const t = document.getElementById('typed');
   if (t && !lesson.checked) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
 }

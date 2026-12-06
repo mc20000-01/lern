@@ -11,6 +11,10 @@
  * PROGRESS_KEY and bound to the caller's username, so one account's blob
  * cannot be opened as another's.
  *
+ * /seal and /open both run the plaintext through progress.js first: a save
+ * whose numbers cannot be earned (unknown units, XP beyond what its lessons
+ * pay for, impossible weeks or streaks) is rejected with 422, never stored.
+ *
  * Secrets: ROTUR_APP_SECRET, SESSION_SECRET, PROGRESS_KEY, optional PROGRESS_KEY_OLD.
  *
  * Rotation: set PROGRESS_KEY to the new random key and put the previous value in
@@ -19,6 +23,8 @@
  */
 
 import { roturSession, RoturApp } from "rotur-sdk/server";
+
+import { validateSave } from "./progress.js";
 
 const APP = "app_9662fd6f1061e44d";
 const BADGE = "xp";
@@ -150,6 +156,10 @@ export default {
       if (typeof data !== "string" || !data || data.length > MAX_SAVE) {
         return json({ error: "data must be a string under " + MAX_SAVE + " characters" }, 400, headers);
       }
+      const check = validateSave(data);
+      if (!check.ok) {
+        return json({ error: "save failed validation: " + check.error, code: "invalid_progress" }, 422, headers);
+      }
       const sealed = await sealText(data, who.username, env.PROGRESS_KEY);
       return json({ sealed }, 200, headers);
     }
@@ -159,11 +169,19 @@ export default {
       return json({ error: "sealed must be a string under " + MAX_SEALED + " characters" }, 400, headers);
     }
     for (const key of openKeys) {
+      let data;
       try {
-        return json({ data: await openText(sealed, who.username, key) }, 200, headers);
+        data = await openText(sealed, who.username, key);
       } catch (e) {
-        // try the previous key during a rotation, then give up
+        continue;   // try the previous key during a rotation, then give up
       }
+      // Saves written before the lifetime lesson count existed still open; the
+      // client migrates them and the next seal is strict.
+      const check = validateSave(data, Date.now(), true);
+      if (!check.ok) {
+        return json({ error: "saved progress failed validation: " + check.error, code: "invalid_progress" }, 422, headers);
+      }
+      return json({ data }, 200, headers);
     }
     return json({ error: "could not open that save" }, 400, headers);
   },
