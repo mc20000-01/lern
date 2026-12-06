@@ -187,17 +187,20 @@ rotur.socket.addActivity({
 
 When not in a lesson it reads `lern`, `<language> - 3/39 units`, the weekly XP and links to the
 course; the status text ends with the lifetime traced characters once there are any, and the
-`lern` field carries them as `traced` for the profile card. The card is refreshed after each save and removed on sign-out or when the tab closes.
+`lern` field carries them as `traced` for the profile card and friends chart. The card is refreshed after each save and removed on sign-out or when the tab closes.
 Settings has a `Show XP on Rotur` switch (on by default, synced).
 
 `Friends this week` lists Rotur friends with Monday-to-Sunday XP as a small bar chart (bars
 scaled to the highest day in the list, empty days dimmed), read from the public
 `GET /v3/status/live?name=` route (no extra permission) and parsed from the activity's `lern`
 field, falling back to the `NN XP this week` text and a single weekly bar when a friend has no
-daily history. Friends appear only while lern is open in their browser.
+daily history. Each row also shows the friend's lifetime traced characters from `lern.traced`
+(or the `NN traced` status suffix on older cards). Friends appear only while lern is open in
+their browser.
 
 The home screen shows the player's own last seven days (UTC) as one bar per day with the day's
-XP, plus the seven-day total, from the same `days` history.
+XP, plus the seven-day total, from the same `days` history. The header chips carry total XP,
+the lifetime traced count, and the save state.
 
 Badges are different: Rotur only lets a server grant them. `worker/` reads XP out of the sealed
 save it just checked, so the badge request carries no number a client could choose. See

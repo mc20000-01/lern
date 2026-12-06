@@ -58,6 +58,8 @@ npm install
 npx wrangler secret put ROTUR_APP_SECRET   # the same rsec_... value
 npx wrangler secret put SESSION_SECRET     # any long random string
 npx wrangler secret put PROGRESS_KEY       # the random key from worker/.dev.vars
+# only while rotating SESSION_SECRET:
+# npx wrangler secret put SESSION_SECRET_OLD
 npx wrangler deploy
 ```
 
@@ -82,11 +84,12 @@ one in `PROGRESS_KEY_OLD`. New saves are sealed with the new key, and `/open` fa
 old key so existing saves still load and get re-sealed on their next save. Remove
 `PROGRESS_KEY_OLD` once every device has saved since the rotation.
 
-`SESSION_SECRET` also signs lesson tickets and XP proofs. Rotating it signs everyone out and
-invalidates every stored proof, which blocks their saves permanently: there is no
-`SESSION_SECRET_OLD` fallback, and the only recovery is to remove the account's
-`lern-progress` bag and start over. Treat it like a one-way key; `PROGRESS_KEY_OLD` covers only
-the AES cipher, not the signatures.
+`SESSION_SECRET` also signs lesson tickets and XP proofs. To rotate it: set `SESSION_SECRET` to
+the new value and put the previous one in `SESSION_SECRET_OLD`. `/open`, `/seal`, `/badges`
+and lesson starts/finishes accept proofs and tickets signed with either; `/seal` re-signs every
+proof with the new secret, and an outstanding lesson ticket can still finish. `roturSession`
+uses only the current secret, so everyone signs in again. Remove `SESSION_SECRET_OLD` once
+every device has saved since the rotation.
 
 Wrangler prints the URL, for example `https://lern-badges.<account>.workers.dev`.
 

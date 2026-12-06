@@ -1240,6 +1240,7 @@ function chips() {
   return `<div class="row">
     <span class="sand-chip">${icon('flame')} ${store.streak}</span>
     <span class="sand-chip">${icon('zap')} ${store.xp} XP</span>
+    <span class="sand-chip" title="${store.traced || 0} characters traced">${icon('pen-tool')} ${store.traced || 0} traced</span>
     ${saveChip()}
   </div>`;
 }
@@ -1324,7 +1325,7 @@ function renderHome() {
     <div class="sand-card unit">
       <div class="grow">
         <h3>Friends this week</h3>
-        <p class="muted">${store.weekXp || 0} XP this week - compare with your Rotur friends</p>
+        <p class="muted">${store.weekXp || 0} XP this week - ${store.traced || 0} traced - compare with your Rotur friends</p>
       </div>
       <button class="sand-btn" data-act="friends">${icon('users')} Open</button>
     </div>
@@ -1607,6 +1608,14 @@ function friendWeek(act) {
   return m ? Number(m[1]) : null;
 }
 
+function friendTraced(act) {
+  if (!act) return null;
+  const n = act.lern && Number(act.lern.traced);
+  if (Number.isFinite(n)) return n;
+  const m = /(\d+)\s*traced/.exec(act.status || '');
+  return m ? Number(m[1]) : null;
+}
+
 async function liveStatus(name) {
   if (rotur && rotur.status && typeof rotur.status.get === 'function') {
     try { return await rotur.status.get(name); } catch (e) {}
@@ -1640,7 +1649,7 @@ async function loadFriends() {
     return;
   }
   const rows = list.slice(0, 12)
-    .map(f => ({ name: f.username || f.name, avatar: f.avatar || '', week: null, unit: '' }))
+    .map(f => ({ name: f.username || f.name, avatar: f.avatar || '', week: null, traced: null, unit: '' }))
     .filter(f => f.name);
   friendsState = { status: 'ready', rows, error: '' };
   if (view === 'friends') render();
@@ -1648,6 +1657,7 @@ async function loadFriends() {
     const live = await liveStatus(r.name);
     const act = live && (live.activities || []).find(a => a && a.id === 'lern');
     r.week = friendWeek(act);
+    r.traced = friendTraced(act);
     r.unit = (act && act.details) || '';
     r.days = act && act.lern && Array.isArray(act.lern.days) && act.lern.days.length === 7
       ? act.lern.days.map(Number) : null;
@@ -1670,6 +1680,7 @@ function renderFriends() {
     name: user.username || user.name || 'you',
     avatar: user.avatar || '',
     week: store.weekXp || 0,
+    traced: store.traced || 0,
     unit: '',
     me: true
   };
@@ -1697,7 +1708,7 @@ function renderFriends() {
           <span class="muted">${r.week === null ? '-' : r.week} XP</span>
         </div>
         ${r.days ? spark(r.days) : `<div class="bar chart"><div style="width:${Math.round(((r.week || 0) / maxWeek) * 100)}%"></div></div>`}
-        <p class="muted">${r.unit ? esc(r.unit) : r.week === null ? 'No lern activity right now' : 'Practising on lern'}</p>
+        <p class="muted">${r.traced ? `${r.traced} traced - ` : ''}${r.unit ? esc(r.unit) : r.week === null ? 'No lern activity right now' : 'Practising on lern'}</p>
       </div>
     </div>`).join('');
   return `
@@ -1708,7 +1719,7 @@ function renderFriends() {
     </div>
     ${body}
     <div class="grid">${list}</div>
-    <p class="muted center">Bars are Monday to Sunday. Weekly XP resets on Monday, and friends need lern open to share a number.</p>`;
+    <p class="muted center">Bars are Monday to Sunday. Weekly XP resets on Monday; traced totals are lifetime. Friends need lern open to share a number.</p>`;
 }
 
 function renderLogin() {

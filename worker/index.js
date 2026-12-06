@@ -20,12 +20,15 @@
  * from before proofs existed can migrate once with its old sealed blob.
  * /badges accepts the sealed save and reads XP from the same proof.
  *
- * Secrets: ROTUR_APP_SECRET, SESSION_SECRET, PROGRESS_KEY, optional PROGRESS_KEY_OLD.
- * /badges needs PROGRESS_KEY too, since it reads the XP out of the sealed save.
+ * Secrets: ROTUR_APP_SECRET, SESSION_SECRET, PROGRESS_KEY, optional PROGRESS_KEY_OLD
+ * and SESSION_SECRET_OLD. /badges needs PROGRESS_KEY too, since it reads XP
+ * out of the sealed save.
  *
  * Rotation: set PROGRESS_KEY to the new random key and put the previous value in
  * PROGRESS_KEY_OLD. New saves are sealed with PROGRESS_KEY; old ones still open,
  * and get re-sealed on the next save, so PROGRESS_KEY_OLD can be removed later.
+ * SESSION_SECRET_OLD does the same for lesson tickets and XP proofs; /seal
+ * re-signs proofs with the current secret.
  */
 
 import { roturSession, RoturApp } from "rotur-sdk/server";
@@ -59,6 +62,12 @@ const json = (body, status, headers) =>
     status,
     headers: { "content-type": "application/json", ...headers },
   });
+
+/* Replace only the metadata half of a compact save. */
+const withMeta = (raw, meta) => {
+  const cut = String(raw).indexOf("#");
+  return (cut < 0 ? String(raw) : String(raw).slice(0, cut)) + "#" + JSON.stringify(meta);
+};
 
 /* ---- AES-GCM ------------------------------------------------------------ */
 
@@ -161,7 +170,7 @@ export default {
        legacy sealed blob is only for migrating saves made before proofs. */
     const readBase = async input => {
       if (input && input.proof) {
-        const proof = await readXp(env.SESSION_SECRET, input.proof, who.username);
+        const proof = await readXp(env.SESSION_SECRET, input.proof, who.username, env.SESSION_SECRET_OLD);
         if (!proof) return { error: "XP proof is not valid", status: 422 };
         return { xp: proof.xp, traced: proof.traced };
       }
@@ -190,7 +199,9 @@ export default {
     if (path === "/lesson/finish") {
       const base = await readBase(body);
       if (base.error) return json({ error: base.error, code: "invalid_proof" }, base.status, headers);
-      const lesson = await finishLesson(env.SESSION_SECRET, who.username, body || {}, base);
+      const lesson = await finishLesson(
+        env.SESSION_SECRET, who.username, body || {}, base, Date.now(), env.SESSION_SECRET_OLD,
+      );
       if (lesson.error) {
         return json({ error: lesson.error, code: lesson.code }, lesson.status || 400, headers);
       }
@@ -219,7 +230,7 @@ export default {
       if (!check.ok || !meta) {
         return json({ error: "save failed validation: " + (check.error || "bad metadata"), code: "invalid_progress" }, 422, headers);
       }
-      const proof = meta.proof && await readXp(env.SESSION_SECRET, meta.proof, who.username);
+      const proof = meta.proof && await readXp(env.SESSION_SECRET, meta.proof, who.username, env.SESSION_SECRET_OLD);
       if (!proof || proof.xp !== meta.xp || proof.traced !== (meta.traced || 0)) {
         return json({ error: "save has no valid XP proof", code: "invalid_proof" }, 422, headers);
       }
@@ -246,11 +257,16 @@ export default {
       if (!meta) return json({ error: "save metadata is malformed", code: "invalid_progress" }, 422, headers);
 
       let proof = meta.proof || null;
-      const current = proof && await readXp(env.SESSION_SECRET, proof, who.username);
       if (proof) {
+        const current = await readXp(env.SESSION_SECRET, proof, who.username, env.SESSION_SECRET_OLD);
         if (!current || current.xp !== meta.xp || current.traced !== (meta.traced || 0)) {
           return json({ error: "save XP does not match its proof", code: "invalid_proof" }, 422, headers);
         }
+        // Re-sign with the current secret, so a rotation only needs to last
+        // until each device has saved once.
+        proof = await signXp(env.SESSION_SECRET, who.username, meta.xp, meta.traced || 0);
+        meta.proof = proof;
+        data = withMeta(data, meta);
       } else {
         // Pre-proof saves can migrate once, using the blob the worker itself
         // sealed for them. Its XP must match, so stripping the proof cannot
@@ -274,8 +290,7 @@ export default {
         proof = await signXp(env.SESSION_SECRET, who.username, meta.xp || 0, meta.traced || 0);
         meta.proof = proof;
         meta.traced = meta.traced || 0;
-        const cut = String(data).indexOf("#");
-        data = (cut < 0 ? String(data) : String(data).slice(0, cut)) + "#" + JSON.stringify(meta);
+        data = withMeta(data, meta);
       }
 
       const sealed = await sealText(data, who.username, env.PROGRESS_KEY);
@@ -301,7 +316,7 @@ export default {
       }
       const meta = saveMeta(data);
       if (meta && meta.proof) {
-        const proof = await readXp(env.SESSION_SECRET, meta.proof, who.username);
+        const proof = await readXp(env.SESSION_SECRET, meta.proof, who.username, env.SESSION_SECRET_OLD);
         if (!proof || proof.xp !== meta.xp || proof.traced !== (meta.traced || 0)) {
           return json({ error: "saved progress does not match its XP proof", code: "invalid_proof" }, 422, headers);
         }

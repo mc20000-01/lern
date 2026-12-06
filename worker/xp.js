@@ -19,10 +19,16 @@ export async function signXp(secret, username, xp, traced, now = Date.now()) {
   });
 }
 
-export async function readXp(secret, token, username) {
-  const payload = await readToken(secret, LABEL, token);
-  if (!payload || payload.v !== 1 || payload.u !== username) return null;
-  if (!Number.isInteger(payload.xp) || payload.xp < 0 || payload.xp > MAX_XP) return null;
-  if (!Number.isInteger(payload.tr) || payload.tr < 0 || payload.tr > MAX_TRACED) return null;
-  return { xp: payload.xp, traced: payload.tr };
+export async function readXp(secret, token, username, oldSecret) {
+  // A rotation keeps the previous signing key for a while, so saves and
+  // outstanding lesson tickets survive. New proofs always use `secret`.
+  const keys = [secret, oldSecret].filter((s, i, all) => s && all.indexOf(s) === i);
+  for (const key of keys) {
+    const payload = await readToken(key, LABEL, token);
+    if (!payload || payload.v !== 1 || payload.u !== username) continue;
+    if (!Number.isInteger(payload.xp) || payload.xp < 0 || payload.xp > MAX_XP) continue;
+    if (!Number.isInteger(payload.tr) || payload.tr < 0 || payload.tr > MAX_TRACED) continue;
+    return { xp: payload.xp, traced: payload.tr };
+  }
+  return null;
 }

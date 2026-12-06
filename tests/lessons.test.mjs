@@ -100,6 +100,20 @@ test("proofs are signed, user-bound and reject edits", async () => {
   assert.equal(await readXp(SECRET, forged, USER), null);
 });
 
+test("a previous secret verifies proofs and outstanding tickets", async () => {
+  const oldProof = await signXp("old-secret", USER, 120, 7, NOW);
+  assert.equal(await readXp(SECRET, oldProof, USER), null);
+  assert.deepEqual(await readXp(SECRET, oldProof, USER, "old-secret"), { xp: 120, traced: 7 });
+
+  const issued = await createLesson("old-secret", USER, { lang: "zh", unit: "num1", audio: false }, BASE, NOW);
+  const done = await finishLesson(SECRET, USER, {
+    token: issued.token, answers: answerAll(issued, "zh", "num1", true),
+  }, BASE, NOW, "old-secret");
+  assert.equal(done.error, undefined);
+  assert.deepEqual(await readXp(SECRET, done.proof, USER), { xp: 90, traced: 2 });
+  assert.equal(await readXp("old-secret", done.proof, USER), null);
+});
+
 test("practice tracing counts for the profile but never for XP", async () => {
   const issued = await createLesson(SECRET, USER, { lang: "zh", unit: "num1", audio: false }, BASE, NOW);
   const done = await finishLesson(SECRET, USER, {

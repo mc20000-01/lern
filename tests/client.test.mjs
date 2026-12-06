@@ -143,10 +143,19 @@ test("server-graded lessons and signed saves", async t => {
     assert.match(h.html(), /Your last 7 days/);
     assert.match(h.html(), /aria-label="\d{4}-\d{2}-\d{2}: 180 XP"/);
     assert.match(h.html(), /week-col today/);
+    assert.match(h.html(), /4 traced/);
     const activity = h.get("activityPayload()");
     assert.equal(activity.lern.xp, 180);
     assert.equal(activity.lern.traced, 4);
     assert.match(activity.status, /4 traced/);
+  });
+
+  await t.test("the friends chart shows traced totals", () => {
+    h.get("friendsState = { status: 'ready', rows: [{ name: 'Ada', week: 70, traced: 12, unit: 'Hiragana' }], error: '' }; view = 'friends'; render();");
+    assert.match(h.html(), /Ada/);
+    assert.match(h.html(), /12 traced/);
+    assert.match(h.html(), /4 traced/);
+    assert.match(h.html(), /traced totals are lifetime/);
   });
 
   await t.test("a mid-lesson save carries its ticket and answers", async () => {

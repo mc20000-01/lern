@@ -135,8 +135,11 @@ function grade(course, word, kind, answer) {
   return matches(course, answer, accept);
 }
 
-export async function finishLesson(secret, username, body, base, now = Date.now()) {
-  const ticket = await readToken(secret, LABEL, body.token);
+export async function finishLesson(secret, username, body, base, now = Date.now(), oldSecret) {
+  let ticket = await readToken(secret, LABEL, body.token);
+  // Lessons started before a SESSION_SECRET rotation can still finish; the
+  // proof they produce is signed with the new secret.
+  if (!ticket && oldSecret) ticket = await readToken(oldSecret, LABEL, body.token);
   if (!ticket || ticket.v !== 1 || ticket.u !== username) {
     return { error: "lesson ticket is not valid", status: 401 };
   }
