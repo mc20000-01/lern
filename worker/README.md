@@ -53,13 +53,20 @@ cd worker
 npm install
 npx wrangler secret put ROTUR_APP_SECRET   # the same rsec_... value
 npx wrangler secret put SESSION_SECRET     # any long random string
-npx wrangler secret put PROGRESS_KEY       # any long random string, for sealing saves
+npx wrangler secret put PROGRESS_KEY       # the random key from worker/.dev.vars
 npx wrangler deploy
 ```
 
-`PROGRESS_KEY` is hashed with SHA-256 and used as the AES-GCM key. Changing it makes existing
-sealed saves unreadable, so set it once and keep it. Saves are sealed with the caller's username
-bound in as additional data, so one account's blob cannot be opened by another.
+`PROGRESS_KEY` is hashed with SHA-256 and used as the AES-GCM key. A fresh random 32-byte key
+has been generated in `worker/.dev.vars` (gitignored, never committed); open that file and paste
+its value, or generate another with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`.
+Saves are sealed with the caller's username bound in as additional data, so one account's blob
+cannot be opened by another.
+
+To rotate the key without losing saves: set `PROGRESS_KEY` to the new value and put the previous
+one in `PROGRESS_KEY_OLD`. New saves are sealed with the new key, and `/open` falls back to the
+old key so existing saves still load and get re-sealed on their next save. Remove
+`PROGRESS_KEY_OLD` once every device has saved since the rotation.
 
 Wrangler prints the URL, for example `https://lern-badges.<account>.workers.dev`.
 

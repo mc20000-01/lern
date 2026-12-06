@@ -1,12 +1,14 @@
 /* lern - course content.
    Loaded as a classic script before app.js, so `langs` is available there.
-   mk(id, title, desc, words)  -> language unit, words are [text, pronunciation, english, kana?]
-                                  kana is optional; kanji units use it for the real reading.
+   mk(id, title, desc, words)  -> language unit, words are
+                                  [text, pronunciation, english, kana?, hint?]
+                                  kana is the real reading for kanji and hanja;
+                                  hint is a stroke/radical note shown on request.
    mkc(id, title, desc, pairs) -> code unit, pairs are [code, meaning] */
 
 const mk = (id, title, desc, words) => ({
   id, title, desc,
-  words: words.map(([t, p, en, kana]) => ({ t, p, en, kana }))
+  words: words.map(([t, p, en, kana, hint]) => ({ t, p, en, kana, hint }))
 });
 
 const mkc = (id, title, desc, pairs) => mk(id, title, desc, pairs.map(([t, en]) => [t, '', en]));
@@ -870,3 +872,83 @@ const langs = {
     ]
   }
 };
+
+/* Stroke counts and components for the character sections. Anything not listed
+   simply gets no hint button, so an entry missing here is not an error. */
+const CJK_HINTS = {
+  '日': '4 strokes · radical 日 (sun)',
+  '月': '4 strokes · radical 月 (moon)',
+  '火': '4 strokes · radical 火 (fire)',
+  '木': '4 strokes · radical 木 (tree)',
+  '金': '8 strokes · radical 金 (metal)',
+  '土': '3 strokes · radical 土 (earth)',
+  '山': '3 strokes · radical 山 (mountain)',
+  '川': '3 strokes · radical 川 (river)',
+  '石': '5 strokes · 厂 + 口',
+  '水': '4 strokes · radical 水 (water)',
+  '女': '3 strokes · radical 女 (woman)',
+  '男': '7 strokes · 田 + 力',
+  '子': '3 strokes · radical 子 (child)',
+  '父': '4 strokes · radical 父 (father)',
+  '母': '5 strokes · radical 母 (mother)',
+  '友': '4 strokes · 又 with 一',
+  '王': '4 strokes · 三 + 丨',
+  '民': '5 strokes · radical 氏 family',
+  '时': '7 strokes · 日 + 寸',
+  '時': '10 strokes · 日 + 寺',
+  '分': '4 strokes · 八 + 刀',
+  '今': '4 strokes · 人 + 一 + 乛',
+  '明': '8 strokes · 日 + 月',
+  '昨': '9 strokes · 日 + 乍',
+  '天': '4 strokes · 一 + 大',
+  '星': '9 strokes · 日 + 生',
+  '早': '6 strokes · 日 + 十',
+  '上': '3 strokes · radical 一 (up)',
+  '下': '3 strokes · 一 + 卜',
+  '中': '4 strokes · 口 with 丨',
+  '外': '5 strokes · 夕 + 卜',
+  '左': '5 strokes · 𠂇 + 工',
+  '右': '5 strokes · 𠂇 + 口',
+  '东': '5 strokes · 七 + 小',
+  '東': '8 strokes · 木 + 日',
+  '西': '6 strokes · radical 西 (west)',
+  '目': '5 strokes · radical 目 (eye)',
+  '耳': '6 strokes · radical 耳 (ear)',
+  '口': '3 strokes · radical 口 (mouth)',
+  '足': '7 strokes · 口 + 止',
+  '心': '4 strokes · radical 心 (heart)',
+  '力': '2 strokes · radical 力 (strength)',
+  '身': '7 strokes · radical 身 (body)',
+  '舌': '6 strokes · 千 + 口',
+  '见': '4 strokes · 冂 + 儿',
+  '食': '9 strokes · 人 + 良',
+  '饮': '7 strokes · 饣 + 欠',
+  '行': '6 strokes · 彳 + 亍',
+  '走': '7 strokes · 土 + 龰',
+  '买': '6 strokes · 乛 + 头',
+  '书': '4 strokes · 乛 + 丨 + 丶',
+  '写': '5 strokes · 冖 + 与',
+  '一': '1 stroke · radical 一 (one)',
+  '二': '2 strokes · 二 (two)',
+  '三': '3 strokes · 三 (three)',
+  '四': '5 strokes · 囗 + 儿',
+  '五': '4 strokes · radical 二 family',
+  '六': '4 strokes · 亠 + 八',
+  '七': '2 strokes · radical 一 family',
+  '八': '2 strokes · radical 八 (eight)',
+  '九': '2 strokes · radical 乙 family',
+  '十': '2 strokes · radical 十 (ten)',
+  '人': '2 strokes · radical 人 (person)',
+  '年': '6 strokes · 丿 + 干',
+  '春': '9 strokes · 三 + 人 + 日',
+  '冬': '5 strokes · 夂 + 冫',
+  '手': '4 strokes · radical 手 (hand)'
+};
+
+['zh', 'ko'].forEach(code => {
+  (langs[code] ? langs[code].units : []).forEach(unit => {
+    unit.words.forEach(w => {
+      if (!w.hint && CJK_HINTS[w.t]) w.hint = CJK_HINTS[w.t];
+    });
+  });
+});

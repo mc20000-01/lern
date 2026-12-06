@@ -27,6 +27,11 @@ fourth value, the reading in kana or hangul, and accept it or the romanisation. 
 are the pinyin in the second field, compared without tone marks. Character sections sit after
 the script units: eight kanji units, six hanzi units, six hanja units.
 
+Hanzi and hanja words also carry a `hint`: stroke count plus radical or components, for example
+`4 strokes · 日 + 月`. A "Stroke and radical hint" button in the lesson reveals it on request;
+units without a hint simply show no button. Hints are assigned from `CJK_HINTS` in `js/data.js`
+by character, so the same character has the same note in both courses.
+
 Units unlock in order. A "Mixed review" unit is generated at the top of each path from words in
 units already finished, so it never needs to be added to the data file.
 
@@ -56,8 +61,8 @@ One compact string, not a JSON tree:
 
 Before the `#`, each `|` part is `<language>-<unit>.<completions>` using indices into `langs`
 and the language's unit list; `r` means the mixed review unit. After the `#`, a small JSON blob
-holds XP, streak, week, current language, settings, the settings stamp and, while a lesson is
-running, a `lesson` snapshot. A fresh account is `#{"v":2,...}`.
+holds XP, streak, week, daily XP, current language, settings, the settings stamp and, while a
+lesson is running, a `lesson` snapshot. A fresh account is `#{"v":2,...}`.
 
 Parsing is defensive: unknown tokens, out-of-range indices and missing keys are ignored, and
 older JSON-object saves (`{v:1, xp, progress}`) are still accepted and migrated on the next save.
@@ -89,11 +94,13 @@ lessons keep working.
 
 ### Resuming
 
-The `lesson` snapshot is `{l, u, i, h, r, w, q}`: language, unit id, question index, hearts,
-right and wrong counts, and the question list as `kind:wordIndex`. After a reload or on another
-device, sign-in rebuilds the same questions for that unit and continues at the saved index with
-the same hearts. Quitting to the course clears it, and a finished lesson writes no snapshot.
-A lesson you were in wins over the home screen but not over a deep link.
+The `lesson` snapshot is `{m, l, u, i, h, r, w, q}`: mode, language, unit id, question index,
+hearts, right and wrong counts, and the question list as `kind:wordIndex`. Placement tests use
+`{m: "p", i, r, w, q, res}`, where each question is `kind:unitIndex:wordIndex` and `res` holds
+the per-unit right/total counts collected so far. After a reload or on another device, sign-in
+rebuilds the same questions and continues at the saved index, hearts and results included.
+Quitting clears it, and a finished lesson or placement writes no snapshot. A lesson you were in
+wins over the home screen but not over a deep link.
 
 ### Merging
 
@@ -132,10 +139,11 @@ When not in a lesson it reads `lern`, `<language> - 3/39 units`, the weekly XP a
 course. The card is refreshed after each save and removed on sign-out or when the tab closes.
 Settings has a `Show XP on Rotur` switch (on by default, synced).
 
-`Friends this week` lists Rotur friends with their weekly XP as a bar chart (each bar scaled to
-the highest in the list), read from the public `GET /v3/status/live?name=` route (no extra
-permission) and parsed from the activity's `lern` field, falling back to the `NN XP this week`
-text. Friends appear only while lern is open in their browser.
+`Friends this week` lists Rotur friends with Monday-to-Sunday XP as a small bar chart (bars
+scaled to the highest day in the list, empty days dimmed), read from the public
+`GET /v3/status/live?name=` route (no extra permission) and parsed from the activity's `lern`
+field, falling back to the `NN XP this week` text and a single weekly bar when a friend has no
+daily history. Friends appear only while lern is open in their browser.
 
 Badges are different: Rotur only lets a server grant them. `worker/` does that from XP. See
 `worker/README.md`. Without the worker URL set, lern skips badge syncing.

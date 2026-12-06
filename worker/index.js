@@ -11,7 +11,11 @@
  * PROGRESS_KEY and bound to the caller's username, so one account's blob
  * cannot be opened as another's.
  *
- * Secrets: ROTUR_APP_SECRET, SESSION_SECRET, PROGRESS_KEY.
+ * Secrets: ROTUR_APP_SECRET, SESSION_SECRET, PROGRESS_KEY, optional PROGRESS_KEY_OLD.
+ *
+ * Rotation: set PROGRESS_KEY to the new random key and put the previous value in
+ * PROGRESS_KEY_OLD. New saves are sealed with PROGRESS_KEY; old ones still open,
+ * and get re-sealed on the next save, so PROGRESS_KEY_OLD can be removed later.
  */
 
 import { roturSession, RoturApp } from "rotur-sdk/server";
@@ -136,6 +140,10 @@ export default {
     if (!env.PROGRESS_KEY) {
       return json({ error: "PROGRESS_KEY is not set" }, 501, headers);
     }
+    const openKeys = [env.PROGRESS_KEY];
+    if (env.PROGRESS_KEY_OLD && env.PROGRESS_KEY_OLD !== env.PROGRESS_KEY) {
+      openKeys.push(env.PROGRESS_KEY_OLD);
+    }
 
     if (path === "/seal") {
       const data = body && body.data;
@@ -150,10 +158,13 @@ export default {
     if (typeof sealed !== "string" || !sealed || sealed.length > MAX_SEALED) {
       return json({ error: "sealed must be a string under " + MAX_SEALED + " characters" }, 400, headers);
     }
-    try {
-      return json({ data: await openText(sealed, who.username, env.PROGRESS_KEY) }, 200, headers);
-    } catch (e) {
-      return json({ error: "could not open that save" }, 400, headers);
+    for (const key of openKeys) {
+      try {
+        return json({ data: await openText(sealed, who.username, key) }, 200, headers);
+      } catch (e) {
+        // try the previous key during a rotation, then give up
+      }
     }
+    return json({ error: "could not open that save" }, 400, headers);
   },
 };

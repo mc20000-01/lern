@@ -10,7 +10,7 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 function defaults() {
   return {
     xp: 0, streak: 0, lastDay: '', lang: 'ja', progress: {}, settingsAt: 0,
-    weekStart: '', weekXp: 0,
+    weekStart: '', weekXp: 0, days: {},
     settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1, publish: true }
   };
 }
@@ -94,6 +94,11 @@ function mergeStores(a, b) {
     out.weekStart = bWeek;
     out.weekXp = b.weekXp || 0;
   }
+  // daily history: highest for each day across devices
+  out.days = {};
+  [a.days || {}, b.days || {}].forEach(src => {
+    Object.keys(src).forEach(d => { out.days[d] = Math.max(out.days[d] || 0, src[d] || 0); });
+  });
   // Settings follow the account: whichever device changed them last wins.
   const localAt = a.settingsAt || 0;
   const remoteAt = b.settingsAt || 0;
@@ -139,7 +144,7 @@ function serializeSave() {
   const meta = {
     v: 2,
     xp: store.xp, streak: store.streak, lastDay: store.lastDay,
-    weekStart: store.weekStart || '', weekXp: store.weekXp || 0,
+    weekStart: store.weekStart || '', weekXp: store.weekXp || 0, days: store.days || {},
     lang: store.lang, settingsAt: store.settingsAt || 0, settings: store.settings,
     placed: keys.map((k, i) => (store.progress[k] && store.progress[k].placed ? i : -1)).filter(i => i >= 0),
     ...(lessonSnapshot() ? { lesson: lessonSnapshot() } : {}),   // reload picks the lesson back up
@@ -159,6 +164,7 @@ function parseSave(raw) {
   ['xp', 'streak', 'lastDay', 'weekStart', 'weekXp', 'settingsAt', 'lang'].forEach(f => {
     if (meta[f] !== undefined) out[f] = meta[f];
   });
+  out.days = meta.days && typeof meta.days === 'object' ? meta.days : {};
   out.settings = { ...defaults().settings, ...(meta.settings || {}) };
   out.progress = {};
   const keys = (Array.isArray(meta.order) ? meta.order : Object.keys(langs))
@@ -275,11 +281,36 @@ function weekKey() {
   return d.toISOString().slice(0, 10);
 }
 
+function dayKey(offset = 0) {
+  return new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
+}
+
+function pruneDays() {
+  const keep = new Set();
+  for (let i = 0; i < 7; i++) keep.add(dayKey(i));
+  Object.keys(store.days || {}).forEach(d => { if (!keep.has(d)) delete store.days[d]; });
+}
+
+/* Monday to Sunday XP for the current week, for the friends chart. */
+function weekSeries() {
+  const out = [];
+  const base = Date.parse(weekKey() + 'T00:00:00Z');
+  for (let i = 0; i < 7; i++) {
+    const key = new Date(base + i * 864e5).toISOString().slice(0, 10);
+    out.push((store.days && store.days[key]) || 0);
+  }
+  return out;
+}
+
 function addXp(n) {
   store.xp += n;
   const wk = weekKey();
   if (store.weekStart !== wk) { store.weekStart = wk; store.weekXp = 0; }
   store.weekXp = (store.weekXp || 0) + n;
+  const day = dayKey();
+  store.days = store.days || {};
+  store.days[day] = (store.days[day] || 0) + n;
+  pruneDays();
 }
 
 /* The card names the unit being practised and links straight to it; otherwise
@@ -294,7 +325,10 @@ function activityPayload() {
     status: `${store.weekXp || 0} XP this week - ${store.streak} day streak`,
     url: `${SITE}/#/${store.lang}`,
     // kept as-is by Rotur, so friends can read exact numbers
-    lern: { xp: store.xp, week: store.weekXp || 0, streak: store.streak, week_start: store.weekStart || '' }
+    lern: {
+      xp: store.xp, week: store.weekXp || 0, streak: store.streak,
+      week_start: store.weekStart || '', days: weekSeries()
+    }
   };
   const unit = view === 'lesson' && lesson && lesson.mode === 'lesson'
     ? courseUnits()[lesson.unitIndex]
@@ -682,7 +716,7 @@ function buildPlacement() {
 function newLesson(mode, qs, unitIndex) {
   lesson = {
     mode, qs, unitIndex, i: 0, picked: null, typed: '', checked: false, correct: false,
-    right: 0, wrong: 0, hearts: maxHearts, requeued: 0, spoken: -1, results: {}
+    right: 0, wrong: 0, hearts: maxHearts, requeued: 0, spoken: -1, results: {}, hint: false
   };
   view = 'lesson';
   render();
@@ -730,7 +764,20 @@ function startLesson(i) {
 /* Snapshot of the running lesson: question kind plus the word's position in
    the unit, so a reload rebuilds the same questions. */
 function lessonSnapshot() {
-  if (view !== 'lesson' || !lesson || lesson.mode !== 'lesson') return null;
+  if (view !== 'lesson' || !lesson) return null;
+  if (lesson.mode === 'placement') {
+    const list = units();
+    const qs = lesson.qs.map(q => {
+      const ui = q.unitIndex;
+      const unit = list[ui];
+      const wi = unit ? unit.words.indexOf(q.word) : -1;
+      return wi < 0 ? '' : `${q.kind}:${ui}:${wi}`;
+    }).filter(Boolean);
+    if (!qs.length) return null;
+    const res = Object.keys(lesson.results || {}).map(k => [Number(k), lesson.results[k].c, lesson.results[k].t]);
+    return { m: 'p', i: lesson.i, r: lesson.right, w: lesson.wrong, q: qs, res };
+  }
+  if (lesson.mode !== 'lesson') return null;
   const unit = courseUnits()[lesson.unitIndex];
   if (!unit) return null;
   const qs = lesson.qs.map(q => {
@@ -739,13 +786,15 @@ function lessonSnapshot() {
   }).filter(Boolean);
   if (!qs.length) return null;
   return {
-    l: store.lang, u: unit.id, i: lesson.i,
+    m: 'l', l: store.lang, u: unit.id, i: lesson.i,
     h: lesson.hearts, r: lesson.right, w: lesson.wrong, q: qs
   };
 }
 
 function resumeLesson(snap) {
-  if (!snap || !snap.u) return false;
+  if (!snap) return false;
+  if (snap.m === 'p') return resumePlacement(snap);
+  if (!snap.u) return false;
   const key = snap.l && langs[snap.l] ? snap.l : store.lang;
   store.lang = key;
   const list = courseUnits();
@@ -776,6 +825,34 @@ function resumeLesson(snap) {
 function startPlacement() {
   if (!user) return;
   newLesson('placement', buildPlacement(), -1);
+}
+
+function resumePlacement(snap) {
+  if (!user) return false;
+  const list = units();
+  const qs = (Array.isArray(snap.q) ? snap.q : [])
+    .map(tok => {
+      const m = /^(tr2en|hear|en2tr|listen|type):(\d+):(\d+)$/.exec(String(tok));
+      if (!m) return null;
+      const unit = list[Number(m[2])];
+      const w = unit && unit.words[Number(m[3])];
+      if (!w) return null;
+      const q = makeQuestion(m[1], w, unit.words);
+      q.unitIndex = Number(m[2]);
+      return q;
+    })
+    .filter(Boolean);
+  if (qs.length < 4) return false;
+  newLesson('placement', qs, -1);
+  lesson.i = Math.min(Math.max(0, Number(snap.i) || 0), qs.length - 1);
+  lesson.right = Number(snap.r) || 0;
+  lesson.wrong = Number(snap.w) || 0;
+  (Array.isArray(snap.res) ? snap.res : []).forEach(r => {
+    if (!Array.isArray(r)) return;
+    lesson.results[Number(r[0])] = { c: Number(r[1]) || 0, t: Number(r[2]) || 0 };
+  });
+  render();
+  return true;
 }
 
 function check() {
@@ -815,6 +892,7 @@ function next() {
   lesson.picked = null;
   lesson.typed = '';
   lesson.checked = false;
+  lesson.hint = false;
   if (lesson.i >= lesson.qs.length) {
     if (lesson.mode === 'placement') finishPlacement(); else finishLesson();
     return;
@@ -1026,6 +1104,9 @@ function renderLesson() {
     </div>
     <p class="muted">${esc(q.prompt)}</p>
     <div class="sand-card">${head}</div>
+    ${w.hint ? (lesson.hint
+      ? `<div class="sand-alert sand-alert-info">${esc(w.hint)}</div>`
+      : `<button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('lightbulb')} Stroke and radical hint</button>`) : ''}
     ${body}
     ${feedback}
     <div class="push">
@@ -1130,6 +1211,8 @@ async function loadFriends() {
     const act = live && (live.activities || []).find(a => a && a.id === 'lern');
     r.week = friendWeek(act);
     r.unit = (act && act.details) || '';
+    r.days = act && act.lern && Array.isArray(act.lern.days) && act.lern.days.length === 7
+      ? act.lern.days.map(Number) : null;
   }));
   rows.sort((a, b) => (b.week === null ? -1 : b.week) - (a.week === null ? -1 : a.week));
   if (view === 'friends') render();
@@ -1155,6 +1238,10 @@ function renderFriends() {
   const rows = [...friendsState.rows, me]
     .sort((a, b) => (b.week === null ? -1 : b.week) - (a.week === null ? -1 : a.week));
   const maxWeek = Math.max(1, ...rows.map(r => (r.week === null ? 0 : r.week)));
+  const maxDay = Math.max(1, ...rows.reduce((all, r) => all.concat(r.days || [0]), []));
+  const spark = days => `<div class="spark">${(days || [0, 0, 0, 0, 0, 0, 0]).map(v =>
+    `<span class="${v ? '' : 'off'}" style="height:${Math.max(2, Math.round(((v || 0) / maxDay) * 24))}px"></span>`
+  ).join('')}</div>`;
   const body = friendsState.status === 'error'
     ? `<div class="sand-alert sand-alert-error">${esc(friendsState.error)}</div>`
     : friendsState.status === 'loading' && !friendsState.rows.length
@@ -1171,7 +1258,7 @@ function renderFriends() {
           <h3 class="grow">${esc(r.name)}${r.me ? ' (you)' : ''}</h3>
           <span class="muted">${r.week === null ? '-' : r.week} XP</span>
         </div>
-        <div class="bar chart"><div style="width:${Math.round(((r.week || 0) / maxWeek) * 100)}%"></div></div>
+        ${r.days ? spark(r.days) : `<div class="bar chart"><div style="width:${Math.round(((r.week || 0) / maxWeek) * 100)}%"></div></div>`}
         <p class="muted">${r.unit ? esc(r.unit) : r.week === null ? 'No lern activity right now' : 'Practising on lern'}</p>
       </div>
     </div>`).join('');
@@ -1183,7 +1270,7 @@ function renderFriends() {
     </div>
     ${body}
     <div class="grid">${list}</div>
-    <p class="muted center">Weekly XP resets on Monday. Friends need lern open to share a number.</p>`;
+    <p class="muted center">Bars are Monday to Sunday. Weekly XP resets on Monday, and friends need lern open to share a number.</p>`;
 }
 
 function renderLogin() {
@@ -1337,6 +1424,7 @@ document.getElementById('app').addEventListener('click', e => {
   else if (act === 'signout') doSignOut();
   else if (act === 'sync') { saveState = 'saving'; render(); pushCloud(); }
   else if (act === 'friends') openFriends();
+  else if (act === 'hint') { lesson.hint = true; render(); }
   else if (act === 'retry') location.reload();
   else if (act === 'start') startLesson(Number(v));
   else if (act === 'placement') startPlacement();
