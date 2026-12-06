@@ -30,7 +30,7 @@ const MAX_DAYS = 8;                        // the page keeps 7, allow one clock 
 
 const META_FIELDS = new Set([
   "v", "xp", "practiced", "traced", "proof", "streak", "lastDay", "weekStart",
-  "weekXp", "days", "lang", "settingsAt", "settings", "placed", "lesson", "order",
+  "weekXp", "weekTraced", "days", "lang", "settingsAt", "settings", "placed", "lesson", "order",
 ]);
 
 const SETTINGS = {
@@ -176,6 +176,17 @@ function checkMeta(meta, now, legacy) {
   if (typeof meta.weekStart !== "string") return { error: "week start must be a date or empty" };
   if (meta.weekStart && !isDate(meta.weekStart)) return { error: "week start is not a date" };
   if (meta.weekXp > 0 && !meta.weekStart) return { error: "weekly xp has no week start" };
+
+  if (meta.weekTraced !== undefined
+    && (!isInt(meta.weekTraced) || meta.weekTraced < 0 || meta.weekTraced > 1_000_000)) {
+    return { error: "weekly traced count is out of range" };
+  }
+  if ((meta.weekTraced || 0) > (meta.traced || 0)) {
+    return { error: "weekly traced is higher than the lifetime total" };
+  }
+  if ((meta.weekTraced || 0) > 0 && !meta.weekStart) {
+    return { error: "weekly traced has no week start" };
+  }
 
   if (!isPlain(meta.days)) return { error: "daily history must be an object" };
   const days = Object.keys(meta.days);

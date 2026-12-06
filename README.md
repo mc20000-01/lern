@@ -68,7 +68,8 @@ One compact string, not a JSON tree:
 Before the `#`, each `|` part is `<language>-<unit>.<completions>` using indices into `langs`
 and the language's unit list; `r` means the mixed review unit. After the `#`, a small JSON blob
 holds XP, the lifetime count of finished lessons (`practiced`), characters traced in lessons
-(`traced`), the worker's XP `proof`, streak, week, daily XP, current language, settings, the
+(`traced`), traced characters this week (`weekTraced`), the worker's XP `proof`, streak, week,
+daily XP, current language, settings, the
 settings stamp and, while a lesson is running, a `lesson` snapshot. A fresh account is
 `#{"v":2,...}`. The proof is a signed token over XP and `traced`; the worker will not seal a
 save whose proof does not match those numbers.
@@ -178,29 +179,31 @@ rotur.socket.addActivity({
   id: "lern",
   title: "Practicing Japanese",
   details: "Hiragana: k-row",
-  status: "120 XP this week - 4 day streak",
+  status: "120 XP this week - 4 day streak - 3 traced this week",
   url: "https://lern.sdisk.us/#/ja/hira2",
   start_time: Date.now(),
-  lern: { xp: 420, week: 120, streak: 4, traced: 18 }
+  lern: { xp: 420, week: 120, week_traced: 3, streak: 4, traced: 18 }
 });
 ```
 
 When not in a lesson it reads `lern`, `<language> - 3/39 units`, the weekly XP and links to the
-course; the status text ends with the lifetime traced characters once there are any, and the
-`lern` field carries them as `traced` for the profile card and friends chart. The card is refreshed after each save and removed on sign-out or when the tab closes.
+course; the status text ends with this week's traced characters once there are any, and the
+`lern` field carries them as `week_traced` (this week) and `traced` (lifetime) for the profile
+card and friends chart. The card is refreshed after each save and removed on sign-out or when the tab closes.
 Settings has a `Show XP on Rotur` switch (on by default, synced).
 
 `Friends this week` lists Rotur friends with Monday-to-Sunday XP as a small bar chart (bars
 scaled to the highest day in the list, empty days dimmed), read from the public
 `GET /v3/status/live?name=` route (no extra permission) and parsed from the activity's `lern`
 field, falling back to the `NN XP this week` text and a single weekly bar when a friend has no
-daily history. Each row also shows the friend's lifetime traced characters from `lern.traced`
-(or the `NN traced` status suffix on older cards). Friends appear only while lern is open in
-their browser.
+daily history. Each row also shows the friend's traced characters for the current week from
+`lern.week_traced` (or the `NN traced this week` status suffix), so the comparison is like for
+like with their weekly XP. Friends appear only while lern is open in their browser.
 
 The home screen shows the player's own last seven days (UTC) as one bar per day with the day's
 XP, plus the seven-day total, from the same `days` history. The header chips carry total XP,
-the lifetime traced count, and the save state.
+the lifetime traced count, and the save state; the friends card shows this week's traced
+characters, which reset with weekly XP on Monday.
 
 Badges are different: Rotur only lets a server grant them. `worker/` reads XP out of the sealed
 save it just checked, so the badge request carries no number a client could choose. See

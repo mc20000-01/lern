@@ -10,7 +10,7 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 function defaults() {
   return {
     xp: 0, practiced: 0, traced: 0, proof: '', streak: 0, lastDay: '', lang: 'ja',
-    progress: {}, settingsAt: 0, weekStart: '', weekXp: 0, days: {},
+    progress: {}, settingsAt: 0, weekStart: '', weekXp: 0, weekTraced: 0, days: {},
     settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1, publish: true }
   };
 }
@@ -30,6 +30,7 @@ function normalize(saved) {
   }
   merged.practiced = Math.max(0, Math.floor(merged.practiced));
   merged.traced = Math.max(0, Math.floor(Number(merged.traced) || 0));
+  merged.weekTraced = Math.max(0, Math.floor(Number(merged.weekTraced) || 0));
   merged.proof = typeof merged.proof === 'string' ? merged.proof : '';
   return merged;
 }
@@ -109,12 +110,15 @@ function mergeStores(a, b) {
   if (aWeek === bWeek) {
     out.weekStart = aWeek;
     out.weekXp = Math.max(a.weekXp || 0, b.weekXp || 0);
+    out.weekTraced = Math.max(a.weekTraced || 0, b.weekTraced || 0);
   } else if (aWeek > bWeek) {
     out.weekStart = aWeek;
     out.weekXp = a.weekXp || 0;
+    out.weekTraced = a.weekTraced || 0;
   } else {
     out.weekStart = bWeek;
     out.weekXp = b.weekXp || 0;
+    out.weekTraced = b.weekTraced || 0;
   }
   // daily history: highest for each day across devices
   out.days = {};
@@ -168,7 +172,8 @@ function serializeSave() {
     xp: store.xp, practiced: store.practiced || 0, traced: store.traced || 0,
     ...(store.proof ? { proof: store.proof } : {}),
     streak: store.streak, lastDay: store.lastDay,
-    weekStart: store.weekStart || '', weekXp: store.weekXp || 0, days: store.days || {},
+    weekStart: store.weekStart || '', weekXp: store.weekXp || 0,
+    weekTraced: store.weekTraced || 0, days: store.days || {},
     lang: store.lang, settingsAt: store.settingsAt || 0, settings: store.settings,
     placed: keys.map((k, i) => (store.progress[k] && store.progress[k].placed ? i : -1)).filter(i => i >= 0),
     ...(lessonSnapshot() ? { lesson: lessonSnapshot() } : {}),   // reload picks the lesson back up
@@ -185,10 +190,11 @@ function parseSave(raw) {
   let meta;
   try { meta = JSON.parse(metaPart); } catch (e) { return null; }
   const out = defaults();
-  ['xp', 'practiced', 'traced', 'proof', 'streak', 'lastDay', 'weekStart', 'weekXp', 'settingsAt', 'lang'].forEach(f => {
+  ['xp', 'practiced', 'traced', 'proof', 'streak', 'lastDay', 'weekStart', 'weekXp', 'weekTraced', 'settingsAt', 'lang'].forEach(f => {
     if (meta[f] !== undefined) out[f] = meta[f];
   });
   out.traced = Math.max(0, Math.floor(Number(out.traced) || 0));
+  out.weekTraced = Math.max(0, Math.floor(Number(out.weekTraced) || 0));
   out.proof = typeof out.proof === 'string' ? out.proof : '';
   if (!Number.isFinite(out.practiced)) {
     out.practiced = Math.max(0, Math.ceil((Number(out.xp) || 0) / 100));
@@ -379,11 +385,20 @@ function last7() {
   return out;
 }
 
+/* Weekly XP and traced characters reset together on Monday. */
+function rollWeek() {
+  const wk = weekKey();
+  if (store.weekStart !== wk) {
+    store.weekStart = wk;
+    store.weekXp = 0;
+    store.weekTraced = 0;
+  }
+}
+
 /* Week and daily history only; used after the worker sets the XP total. */
 function recordXp(n) {
   if (!n) return;
-  const wk = weekKey();
-  if (store.weekStart !== wk) { store.weekStart = wk; store.weekXp = 0; }
+  rollWeek();
   store.weekXp = (store.weekXp || 0) + n;
   const day = dayKey();
   store.days = store.days || {};
@@ -396,6 +411,14 @@ function addXp(n) {
   recordXp(n);
 }
 
+/* Traced characters for this week's comparison; the lifetime total stays in
+   `traced` for the header chip and the account badge. */
+function recordTraced(n) {
+  if (!n) return;
+  rollWeek();
+  store.weekTraced = (store.weekTraced || 0) + n;
+}
+
 /* The card names the unit being practised and links straight to it; otherwise
    it summarises the language and links to the course. */
 function activityPayload() {
@@ -406,12 +429,12 @@ function activityPayload() {
     title: 'lern',
     details: `${label} - ${stats.complete}/${stats.total} units`,
     status: `${store.weekXp || 0} XP this week - ${store.streak} day streak`
-      + (store.traced ? ` - ${store.traced} traced` : ''),
+      + (store.weekTraced ? ` - ${store.weekTraced} traced this week` : ''),
     url: `${SITE}/#/${store.lang}`,
     // kept as-is by Rotur, so friends can read exact numbers
     lern: {
       xp: store.xp, practiced: store.practiced || 0, traced: store.traced || 0,
-      week: store.weekXp || 0, streak: store.streak,
+      week: store.weekXp || 0, week_traced: store.weekTraced || 0, streak: store.streak,
       week_start: store.weekStart || '', days: weekSeries()
     }
   };
@@ -1154,7 +1177,9 @@ async function finishLesson() {
       }
       store.proof = body.proof;
       store.xp = body.xp;
+      const tracedBefore = store.traced || 0;
       store.traced = Math.max(0, Number(body.traced) || 0);
+      recordTraced(Math.max(0, store.traced - tracedBefore));
       gained = Math.max(0, Number(body.gained) || 0);
       right = Math.max(0, Number(body.right) || 0);
       info.traces = Math.max(0, Number(body.traces) || 0);
@@ -1175,8 +1200,9 @@ async function finishLesson() {
     gained = lesson.right * 10 + (lesson.traces || 0) * 5;
     right = lesson.right;
     info.traces = lesson.traces || 0;
-    store.traced = (store.traced || 0) + (lesson.traces || 0)
-      + Math.min(20, lesson.tracedExtra || 0);
+    const tracedAdded = (lesson.traces || 0) + Math.min(20, lesson.tracedExtra || 0);
+    store.traced = (store.traced || 0) + tracedAdded;
+    recordTraced(tracedAdded);
     addXp(gained);
   }
 
@@ -1325,7 +1351,7 @@ function renderHome() {
     <div class="sand-card unit">
       <div class="grow">
         <h3>Friends this week</h3>
-        <p class="muted">${store.weekXp || 0} XP this week - ${store.traced || 0} traced - compare with your Rotur friends</p>
+        <p class="muted">${store.weekXp || 0} XP and ${store.weekTraced || 0} traced this week - compare with your Rotur friends</p>
       </div>
       <button class="sand-btn" data-act="friends">${icon('users')} Open</button>
     </div>
@@ -1610,9 +1636,9 @@ function friendWeek(act) {
 
 function friendTraced(act) {
   if (!act) return null;
-  const n = act.lern && Number(act.lern.traced);
+  const n = act.lern && Number(act.lern.week_traced);
   if (Number.isFinite(n)) return n;
-  const m = /(\d+)\s*traced/.exec(act.status || '');
+  const m = /(\d+)\s*traced this week/.exec(act.status || '');
   return m ? Number(m[1]) : null;
 }
 
@@ -1649,7 +1675,7 @@ async function loadFriends() {
     return;
   }
   const rows = list.slice(0, 12)
-    .map(f => ({ name: f.username || f.name, avatar: f.avatar || '', week: null, traced: null, unit: '' }))
+    .map(f => ({ name: f.username || f.name, avatar: f.avatar || '', week: null, weekTraced: null, unit: '' }))
     .filter(f => f.name);
   friendsState = { status: 'ready', rows, error: '' };
   if (view === 'friends') render();
@@ -1657,7 +1683,7 @@ async function loadFriends() {
     const live = await liveStatus(r.name);
     const act = live && (live.activities || []).find(a => a && a.id === 'lern');
     r.week = friendWeek(act);
-    r.traced = friendTraced(act);
+    r.weekTraced = friendTraced(act);
     r.unit = (act && act.details) || '';
     r.days = act && act.lern && Array.isArray(act.lern.days) && act.lern.days.length === 7
       ? act.lern.days.map(Number) : null;
@@ -1680,7 +1706,7 @@ function renderFriends() {
     name: user.username || user.name || 'you',
     avatar: user.avatar || '',
     week: store.weekXp || 0,
-    traced: store.traced || 0,
+    weekTraced: store.weekTraced || 0,
     unit: '',
     me: true
   };
@@ -1708,7 +1734,7 @@ function renderFriends() {
           <span class="muted">${r.week === null ? '-' : r.week} XP</span>
         </div>
         ${r.days ? spark(r.days) : `<div class="bar chart"><div style="width:${Math.round(((r.week || 0) / maxWeek) * 100)}%"></div></div>`}
-        <p class="muted">${r.traced ? `${r.traced} traced - ` : ''}${r.unit ? esc(r.unit) : r.week === null ? 'No lern activity right now' : 'Practising on lern'}</p>
+        <p class="muted">${r.weekTraced ? `${r.weekTraced} traced this week - ` : ''}${r.unit ? esc(r.unit) : r.week === null ? 'No lern activity right now' : 'Practising on lern'}</p>
       </div>
     </div>`).join('');
   return `
@@ -1719,7 +1745,7 @@ function renderFriends() {
     </div>
     ${body}
     <div class="grid">${list}</div>
-    <p class="muted center">Bars are Monday to Sunday. Weekly XP resets on Monday; traced totals are lifetime. Friends need lern open to share a number.</p>`;
+    <p class="muted center">Bars are Monday to Sunday. XP and traced characters reset on Monday. Friends need lern open to share a number.</p>`;
 }
 
 function renderLogin() {

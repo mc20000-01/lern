@@ -79,6 +79,7 @@ test("without a worker, tracing is still a 5 XP lesson question", async () => {
   assert.equal(h.get("view"), "done");
   assert.equal(h.get("store.xp"), 90);
   assert.equal(h.get("store.traced"), 2);
+  assert.equal(h.get("store.weekTraced"), 2);
   assert.equal(h.get("info.gained"), 90);
 });
 
@@ -120,6 +121,7 @@ test("server-graded lessons and signed saves", async t => {
     assert.equal(h.get("view"), "done", h.get("info.error") || "lesson did not finish");
     assert.equal(h.get("store.xp"), 90);
     assert.equal(h.get("store.traced"), 2);
+    assert.equal(h.get("store.weekTraced"), 2);
     assert.equal(h.get("store.practiced"), 1);
     assert.ok(h.get("store.proof"), "no XP proof was stored");
     assert.match(h.html(), /\+90 XP/);
@@ -133,6 +135,7 @@ test("server-graded lessons and signed saves", async t => {
     await playCheckedLesson(h, "num1");
     assert.equal(h.get("store.xp"), 180);
     assert.equal(h.get("store.traced"), 4);
+    assert.equal(h.get("store.weekTraced"), 4);
     assert.equal(h.badgePosts.length, 1, "badge was not requested");
     assert.equal(h.badgePosts[0].sealed, h.remote().sealed);
     assert.equal("xp" in h.badgePosts[0], false);
@@ -143,19 +146,20 @@ test("server-graded lessons and signed saves", async t => {
     assert.match(h.html(), /Your last 7 days/);
     assert.match(h.html(), /aria-label="\d{4}-\d{2}-\d{2}: 180 XP"/);
     assert.match(h.html(), /week-col today/);
-    assert.match(h.html(), /4 traced/);
+    assert.match(h.html(), /4 traced this week/);
     const activity = h.get("activityPayload()");
     assert.equal(activity.lern.xp, 180);
     assert.equal(activity.lern.traced, 4);
-    assert.match(activity.status, /4 traced/);
+    assert.equal(activity.lern.week_traced, 4);
+    assert.match(activity.status, /4 traced this week/);
   });
 
-  await t.test("the friends chart shows traced totals", () => {
-    h.get("friendsState = { status: 'ready', rows: [{ name: 'Ada', week: 70, traced: 12, unit: 'Hiragana' }], error: '' }; view = 'friends'; render();");
+  await t.test("the friends chart shows traced characters for the week", () => {
+    h.get("friendsState = { status: 'ready', rows: [{ name: 'Ada', week: 70, weekTraced: 12, unit: 'Hiragana' }], error: '' }; view = 'friends'; render();");
     assert.match(h.html(), /Ada/);
-    assert.match(h.html(), /12 traced/);
-    assert.match(h.html(), /4 traced/);
-    assert.match(h.html(), /traced totals are lifetime/);
+    assert.match(h.html(), /12 traced this week/);
+    assert.match(h.html(), /4 traced this week/);
+    assert.match(h.html(), /reset on Monday/);
   });
 
   await t.test("a mid-lesson save carries its ticket and answers", async () => {

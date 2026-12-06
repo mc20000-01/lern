@@ -1,0 +1,95 @@
+name: Deploy worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Test
+        run: npm test
+
+      - name: Check deployment secrets
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          ROTUR_APP_SECRET: ${{ secrets.ROTUR_APP_SECRET }}
+          PROGRESS_KEY: ${{ secrets.PROGRESS_KEY }}
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SESSION_SECRET ROTUR_APP_SECRET PROGRESS_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Deploy skipped; add repository secrets:$missing"
+            {
+              echo "### Deploy skipped"
+              echo "Add these repository secrets, then rerun this workflow:"
+              echo "$missing"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Values come from repository secrets, never from this file. Rerunning
+      # overwrites the worker's secrets with the same values, so deploys are idempotent.
+      - name: Set worker secrets
+        if: steps.check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          ROTUR_APP_SECRET: ${{ secrets.ROTUR_APP_SECRET }}
+          PROGRESS_KEY: ${{ secrets.PROGRESS_KEY }}
+        run: |
+          for name in SESSION_SECRET ROTUR_APP_SECRET PROGRESS_KEY; do
+            printf '%s\n' "${!name}" | npx wrangler secret put "$name"
+          done
+
+      - name: Deploy
+        id: deploy
+        if: steps.check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          npx wrangler deploy 2>&1 | tee deploy.log
+          url=$(grep -Eo 'https://[A-Za-z0-9._-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          if [ -n "$url" ]; then
+            {
+              echo "### lern worker deployed"
+              echo "Point the page at it:"
+              echo "\`window.LERN_SAVE_API = \"$url\"\`"
+              echo "\`window.LERN_BADGE_API = \"$url/badges\"\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

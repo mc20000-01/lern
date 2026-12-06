@@ -97,6 +97,17 @@ test("rejects weekly XP above total XP", () => {
   assert.match(r.error, /weekly xp/);
 });
 
+test("accepts weekly traced inside the lifetime total", () => {
+  const r = validateSave(save("0-0.1", { traced: 12, weekTraced: 4 }), NOW);
+  assert.equal(r.ok, true, r.error);
+});
+
+test("rejects weekly traced above the lifetime total", () => {
+  const r = validateSave(save("0-0.1", { traced: 2, weekTraced: 3 }), NOW);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /lifetime total/);
+});
+
 test("rejects daily XP above total XP", () => {
   const r = validateSave(save("0-0.1", {
     xp: 100, weekXp: 100, days: { "2026-12-05": 200 },

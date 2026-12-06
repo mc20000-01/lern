@@ -95,6 +95,40 @@ Wrangler prints the URL, for example `https://lern-badges.<account>.workers.dev`
 
 If you host it on your own domain, add that origin to `ALLOWED_ORIGINS` in `index.js`.
 
+### Deploy from GitHub Actions
+
+`.github/workflows/deploy-worker.yml` runs the tests and deploys on every push that touches
+`worker/`, and can be started by hand with `gh workflow run deploy-worker.yml`. It reads these
+repository secrets (Settings -> Secrets and variables -> Actions):
+
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | API token with the `Workers Scripts: Edit` permission |
+| `CLOUDFLARE_ACCOUNT_ID` | the account id shown in the Cloudflare dashboard |
+| `SESSION_SECRET` | any long random string |
+| `ROTUR_APP_SECRET` | the app secret (`rsec_...`) |
+| `PROGRESS_KEY` | the random key from `worker/.dev.vars` |
+
+Or set them from a terminal (each command prompts for the value, so it stays out of shell
+history):
+
+```sh
+gh secret set CLOUDFLARE_API_TOKEN --repo mc20000-01/lern
+gh secret set CLOUDFLARE_ACCOUNT_ID --repo mc20000-01/lern
+gh secret set SESSION_SECRET --repo mc20000-01/lern
+gh secret set ROTUR_APP_SECRET --repo mc20000-01/lern
+gh secret set PROGRESS_KEY --repo mc20000-01/lern
+```
+
+The workflow pushes `SESSION_SECRET`, `ROTUR_APP_SECRET` and `PROGRESS_KEY` to the worker as
+secrets before `wrangler deploy`, so no secret value is stored in the repository, and reruns
+simply overwrite them with the same values. Until all five secrets exist the deploy step is
+skipped with a warning after the tests pass.
+
+`SESSION_SECRET_OLD` and `PROGRESS_KEY_OLD` are not managed by the workflow; add them by hand
+with `npx wrangler secret put` while rotating, then delete them once every device has saved.
+The deploy step prints the worker URL to the run summary.
+
 ## 3. Point the page at it
 
 In `index.html`, before the app scripts load:
@@ -142,7 +176,8 @@ and bound to the username.
 - the progress grammar, course indices and unit bounds must match `courses.js`;
 - `xp` must be a multiple of 10 and no more than 100 XP per lifetime finished lesson
   (`practiced`), which is the most a lesson can pay;
-- weekly XP, daily XP and the streak must fit inside the total;
+- weekly XP, daily XP and the streak must fit inside the total, and weekly traced characters
+  cannot exceed the lifetime traced count;
 - metadata may only contain the fields the page writes, with the right types;
 - a running-lesson snapshot must have a known mode, language, unit and question shapes.
 
