@@ -1,11 +1,13 @@
 # lern worker
 
-Three jobs that cannot be done safely in a static page:
+Four jobs that cannot be done safely in a static page:
 
+- `POST /lesson/start` issues ten signed lesson questions; `POST /lesson/finish` grades them
+  and signs the resulting XP, so the page cannot choose its own XP.
 - `POST /badges` grants Rotur badges for XP milestones (needs the app secret).
 - `POST /seal` and `POST /open` encrypt and decrypt the compact progress string, so the key
   never reaches the browser.
-- Both save routes validate the progress before accepting it, so a hand-written or edited save
+- The save routes validate the progress before accepting it, so a hand-written or edited save
   with impossible numbers is refused with `422` instead of being stored.
 
 Every route needs a signed-in Rotur caller, checked with `roturSession`.
@@ -80,6 +82,12 @@ one in `PROGRESS_KEY_OLD`. New saves are sealed with the new key, and `/open` fa
 old key so existing saves still load and get re-sealed on their next save. Remove
 `PROGRESS_KEY_OLD` once every device has saved since the rotation.
 
+`SESSION_SECRET` also signs lesson tickets and XP proofs. Rotating it signs everyone out and
+invalidates every stored proof, which blocks their saves permanently: there is no
+`SESSION_SECRET_OLD` fallback, and the only recovery is to remove the account's
+`lern-progress` bag and start over. Treat it like a one-way key; `PROGRESS_KEY_OLD` covers only
+the AES cipher, not the signatures.
+
 Wrangler prints the URL, for example `https://lern-badges.<account>.workers.dev`.
 
 If you host it on your own domain, add that origin to `ALLOWED_ORIGINS` in `index.js`.
@@ -108,6 +116,24 @@ are compact but unencrypted (the header says `Unencrypted`) and badges are skipp
 4. `RoturApp.badges.progress("xp", username, { progress: xp })` sets, never increments,
    so replaying a request cannot inflate a badge. Only that app's users can receive it.
 
+### Lessons
+
+`POST /lesson/start` takes `{ lang, unit, audio, refs? }` plus either the current XP `proof` or
+the previous `legacySealed` blob. It reads the current XP from that proof/blob (never from the
+body), builds ten questions from `courses.js` (trace questions on every fifth slot when the word
+has a hint), and returns `{ token, q: [[kind, wordIndex], ...] }`. The token is HMAC-signed with
+`SESSION_SECRET`, bound to the username, carries the starting XP, and expires in seven days.
+
+`POST /lesson/finish` takes `{ token, answers: [[index, answer], ...], tracedExtra }` and grades
+all ten answers from the course data. Text answers pay 10 XP, completed issued trace questions
+pay 5, and `traced` counts both those traces and up to 20 practice traces reported for the
+lesson. The ticket must have been issued at the caller's current XP; a replay after finishing
+returns the same total instead of more. The response is
+`{ proof, xp, traced, gained, right, traces }`, where `proof` is HMAC-signed over `{ xp, traced }`
+and bound to the username.
+
+### Save routes
+
 `POST /seal` and `POST /open` run `validateSave` from `progress.js` on the plaintext:
 
 - the progress grammar, course indices and unit bounds must match `courses.js`;
@@ -117,8 +143,12 @@ are compact but unencrypted (the header says `Unencrypted`) and badges are skipp
 - metadata may only contain the fields the page writes, with the right types;
 - a running-lesson snapshot must have a known mode, language, unit and question shapes.
 
-`/open` gives saves sealed before `practiced` existed one derived from their XP, so those still
-load and are re-sealed in the new shape. `/seal` is strict.
+`/seal` also requires an XP `proof` that matches the save's `xp` and `traced`. The one exception
+is the upgrade path: a save without a proof is accepted when the request includes its previous
+worker-sealed blob and that blob's XP matches, which lets existing accounts migrate once. A
+plaintext save cannot bootstrap a higher total this way. `/open` verifies the proof too; saves
+sealed before proofs existed are still opened, and their client drops any running lesson without
+a ticket.
 
 ### What this can and cannot stop
 
@@ -126,13 +156,17 @@ It stops edited numbers that do not hang together: local-storage XP changes, imp
 a completion in a unit that does not exist, invented days, fields the page never writes. Those
 requests get `422` and nothing is stored.
 
-It cannot prove the answers were really given, because the browser still reports the lesson
-counts. Someone who signs in and writes a fully consistent save for lessons they never played
-will pass, and badges inherit that limit: they read XP from a checked save rather than from the
-request, but a fabricated save that passes is still (mis)counted. Real prevention means moving
-lesson issuing and grading into the worker (questions, answers and XP all server-side), which
-also removes offline play; that is the next step if the XP leaderboard ever needs to be
-cheat-proof.
+It now also stops edited XP and traced totals: saves need a worker proof, and the proof only
+comes from a ticket the worker issued and graded at the caller's current XP. Replaying a
+ticket does not pay twice, tickets cannot be moved between accounts or forward to a higher XP
+base, and they expire after seven days.
+
+It cannot verify that a drawing was real, because Hanzi Writer runs in the browser; the worker
+records the completion the client reports for issued trace questions, and practice traces are
+capped at 20 per lesson and never pay XP. It also cannot tell a person from a script that reads
+`js/data.js` and posts correct answers. The weekly/daily activity and streak are still
+client-reported within validator bounds. These are acceptable for a learning app; a competitive
+leaderboard would need server-side drawing checks and anti-automation limits.
 
 `GET /v3/apps/:app/badges` lists the definitions; profiles show the badge as
 `<app slug>:xp`.
@@ -145,7 +179,10 @@ npm test
 ```
 
 `tests/progress.test.mjs` covers the validator and checks that `courses.js` still matches
-`js/data.js`. `tests/client.test.mjs` drives the page in a small DOM harness against the real
-validator: a valid save is sealed and used for the badge, a tampered save is blocked without a
-plaintext fallback, a rejected stored save is not merged, and the stroke hint and trace quiz
-mount. Node's built-in test runner is used, so there is nothing to install.
+`js/data.js`. `tests/lessons.test.mjs` issues real tickets, grades right and wrong answers,
+checks replay, expiry, user binding and forged proofs. `tests/client.test.mjs` drives the page
+in a small DOM harness against the real worker modules: lessons earn proofed XP including
+traces, the second lesson reaches a badge, a mid-lesson save carries its ticket, a pre-proof
+save migrates once, edited XP is refused, a tampered stored save is replaced without a
+plaintext fallback, and a worker `422` never falls back to plaintext. Node's built-in test
+runner is used, so there is nothing to install.

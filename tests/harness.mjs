@@ -2,22 +2,28 @@
  *
  * No browser or jsdom: the page only needs getElementById, event listeners, a
  * localStorage shim, a Rotur stub and controlled timers. The Rotur stub routes
- * /seal, /open and /badges through the real worker validator, so the client
- * rejection path is tested against the same rules the worker uses.
+ * saves, lessons and badges through the real worker modules, so the client is
+ * tested against the same grading, proofs and validation the deployment uses.
  */
 
 import { readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
-import { validateSave } from "../worker/progress.js";
+
+import { validateSave, saveMeta } from "../worker/progress.js";
+import { createLesson, finishLesson } from "../worker/lessons.js";
+import { readXp, signXp } from "../worker/xp.js";
 
 const dataSource = readFileSync(new URL("../js/data.js", import.meta.url), "utf8");
 const appSource = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const USER = "tester";
+const SECRET = "test-session-secret";
 
 export async function makeHarness() {
   let timers = [];
   let timerId = 0;
   let mode = "ok";
   let remote = null;
+  const sealedPlain = new Map();
   const badgePosts = [];
   const strokes = [];
   const animations = [];
@@ -26,11 +32,11 @@ export async function makeHarness() {
   const setTimeout = (fn) => { timers.push({ id: ++timerId, fn }); return timerId; };
   const clearTimeout = id => { timers = timers.filter(t => t.id !== id); };
   const drain = async () => {
-    for (let i = 0; i < 25; i++) await Promise.resolve();
+    for (let i = 0; i < 30; i++) await Promise.resolve();
     await new Promise(resolve => setImmediate(resolve));
   };
   const flushTimers = async () => {
-    for (let i = 0; i < 50 && timers.length; i++) {
+    for (let i = 0; i < 80 && timers.length; i++) {
       const t = timers.shift();
       t.fn();
       await drain();
@@ -42,11 +48,12 @@ export async function makeHarness() {
     listeners: {},
     addEventListener(type, fn) { this.listeners[type] = fn; },
   };
+  const traceStatus = { textContent: "" };
   const document = {
     head: { appendChild() {} },
     visibilityState: "visible",
     activeElement: null,
-    getElementById: id => (id === "app" ? appEl : null),
+    getElementById: id => (id === "app" ? appEl : id === "trace-status" ? traceStatus : null),
     querySelectorAll: sel => {
       if (sel !== "[data-hanzi]") return [];
       const out = [];
@@ -70,48 +77,119 @@ export async function makeHarness() {
   const location = { hash: "", reload() {} };
   const history = { replaceState(_a, _b, url) { location.hash = String(url).replace(/^#/, ""); } };
 
+  const remember = value => {
+    if (value && typeof value.sealed === "string") {
+      sealedPlain.set(value.sealed, String(value.sealed).replace(/^sealed\./, ""));
+    }
+  };
+
+  const openSealed = sealed => sealedPlain.get(sealed) || String(sealed).replace(/^sealed\./, "");
+
+  const resolveBase = body => {
+    if (body && body.proof) {
+      return readXp(SECRET, body.proof, USER).then(proof => proof
+        ? { xp: proof.xp, traced: proof.traced }
+        : { error: "XP proof is not valid", status: 422 });
+    }
+    if (body && body.legacySealed) {
+      const plain = openSealed(body.legacySealed);
+      const meta = saveMeta(plain);
+      if (!meta) return Promise.resolve({ error: "previous save is malformed", status: 422 });
+      return Promise.resolve({ xp: meta.xp, traced: meta.traced || 0 });
+    }
+    return Promise.resolve({ xp: 0, traced: 0 });
+  };
+
   class FakeRotur {
     constructor() {
       FakeRotur.instance = this;
       this.storage = {
-        set: async (_bag, _key, value) => { remote = value; },
+        set: async (_bag, _key, value) => { remote = value; remember(value); },
         getKey: async () => remote,
       };
       this.socket = null;
     }
     onChange(cb) { this.cb = cb; }
-    async signIn() { return { id: "u1", username: "tester" }; }
+    async signIn() { return { id: "u1", username: USER }; }
     async signOut() {}
     connectSocket() { return Promise.resolve(); }
     async fetch(url, opts) {
       const body = JSON.parse(opts.body);
-      if (mode === "reject") {
-        return { status: 422, json: async () => ({ error: "save failed validation", code: "invalid_progress" }) };
-      }
+      const fail = (status, error, code) => ({
+        status, ok: false,
+        json: async () => ({ error, ...(code ? { code } : {}) }),
+      });
+      if (mode === "reject") return fail(422, "save failed validation", "invalid_progress");
+
       if (url.endsWith("/seal")) {
-        const checked = validateSave(body.data);
-        if (!checked.ok) {
-          return { status: 422, json: async () => ({ error: checked.error, code: "invalid_progress" }) };
+        let data = body.data;
+        const check = validateSave(data, Date.now(), !!body.legacySealed);
+        if (!check.ok) return fail(422, check.error, "invalid_progress");
+        let meta = saveMeta(data);
+        if (!meta) return fail(422, "bad metadata", "invalid_progress");
+        let proof = meta.proof;
+        if (proof) {
+          const current = await readXp(SECRET, proof, USER);
+          if (!current || current.xp !== meta.xp || current.traced !== (meta.traced || 0)) {
+            return fail(422, "save XP does not match its proof", "invalid_proof");
+          }
+        } else {
+          let legacy = false;
+          if (body.legacySealed) {
+            const old = saveMeta(openSealed(body.legacySealed));
+            legacy = !!old && old.xp === meta.xp;
+          }
+          if ((meta.xp || 0) !== 0 || (meta.traced || 0) !== 0) {
+            if (!legacy) return fail(422, "this save has no signed XP", "needs_xp_proof");
+          }
+          proof = await signXp(SECRET, USER, meta.xp || 0, meta.traced || 0);
+          meta = { ...meta, proof, traced: meta.traced || 0 };
+          const cut = data.indexOf("#");
+          data = (cut < 0 ? data : data.slice(0, cut)) + "#" + JSON.stringify(meta);
         }
-        return { status: 200, json: async () => ({ sealed: "sealed." + body.data }) };
+        const sealed = "sealed." + data;
+        sealedPlain.set(sealed, data);
+        return { status: 200, json: async () => ({ sealed, proof }) };
       }
+
       if (url.endsWith("/open")) {
-        const data = String(body.sealed).replace(/^sealed\./, "");
-        const checked = validateSave(data, Date.now(), true);
-        if (!checked.ok) {
-          return { status: 422, json: async () => ({ error: checked.error, code: "invalid_progress" }) };
+        const data = openSealed(body.sealed);
+        const check = validateSave(data, Date.now(), true);
+        if (!check.ok) return fail(422, check.error, "invalid_progress");
+        const meta = saveMeta(data);
+        if (meta && meta.proof) {
+          const proof = await readXp(SECRET, meta.proof, USER);
+          if (!proof || proof.xp !== meta.xp || proof.traced !== (meta.traced || 0)) {
+            return fail(422, "saved progress does not match its XP proof", "invalid_proof");
+          }
         }
         return { status: 200, json: async () => ({ data }) };
       }
+
+      if (url.endsWith("/lesson/start")) {
+        const base = await resolveBase(body);
+        if (base.error) return fail(base.status || 422, base.error, "invalid_proof");
+        const lesson = await createLesson(SECRET, USER, body, base);
+        if (lesson.error) return fail(lesson.status || 400, lesson.error);
+        return { status: 200, json: async () => lesson };
+      }
+
+      if (url.endsWith("/lesson/finish")) {
+        const base = await resolveBase(body);
+        if (base.error) return fail(base.status || 422, base.error, "invalid_proof");
+        const lesson = await finishLesson(SECRET, USER, body, base);
+        if (lesson.error) return fail(lesson.status || 400, lesson.error);
+        return { status: 200, json: async () => lesson };
+      }
+
       if (url.endsWith("/badges")) {
         badgePosts.push(body);
-        const data = String(body.sealed || "").replace(/^sealed\./, "");
-        const checked = validateSave(data, Date.now(), true);
-        if (!checked.ok) {
-          return { status: 422, json: async () => ({ error: checked.error, code: "invalid_progress" }) };
-        }
-        return { status: 200, json: async () => ({ ok: true, xp: checked.xp }) };
+        const meta = saveMeta(openSealed(body.sealed || ""));
+        const proof = meta && meta.proof && await readXp(SECRET, meta.proof, USER);
+        if (!proof || proof.xp !== meta.xp) return fail(422, "save has no valid XP proof", "invalid_proof");
+        return { status: 200, json: async () => ({ ok: true, xp: proof.xp }) };
       }
+
       return { status: 200, json: async () => ({ ok: true }) };
     }
   }
@@ -143,7 +221,7 @@ export async function makeHarness() {
   const get = code => runInContext(code, ctx);
 
   return {
-    ctx, win, document,
+    ctx, win, document, traceStatus,
     get,
     html: () => appEl.innerHTML,
     click(act, value) {
@@ -157,7 +235,7 @@ export async function makeHarness() {
     quizzes,
     badgePosts,
     remote: () => remote,
-    setRemote: value => { remote = value; },
+    setRemote: value => { remote = value; remember(value); },
     rejectAll: () => { mode = "reject"; },
   };
 }

@@ -9,8 +9,8 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 
 function defaults() {
   return {
-    xp: 0, practiced: 0, streak: 0, lastDay: '', lang: 'ja', progress: {}, settingsAt: 0,
-    weekStart: '', weekXp: 0, days: {},
+    xp: 0, practiced: 0, traced: 0, proof: '', streak: 0, lastDay: '', lang: 'ja',
+    progress: {}, settingsAt: 0, weekStart: '', weekXp: 0, days: {},
     settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1, publish: true }
   };
 }
@@ -29,6 +29,8 @@ function normalize(saved) {
     merged.practiced = Math.max(0, Math.ceil((Number(merged.xp) || 0) / 100));
   }
   merged.practiced = Math.max(0, Math.floor(merged.practiced));
+  merged.traced = Math.max(0, Math.floor(Number(merged.traced) || 0));
+  merged.proof = typeof merged.proof === 'string' ? merged.proof : '';
   return merged;
 }
 
@@ -55,6 +57,8 @@ let view = 'login';
 let lesson = null;
 let info = {};
 let resetArm = false;
+let startError = '';
+let starting = false;
 
 /* ---- Rotur account ------------------------------------------------------
    The app ID is public. The app's secret belongs on a server only: nothing in
@@ -77,6 +81,9 @@ let signingIn = false;
 let authError = '';
 let saveState = 'idle';
 let cloudTimer = null;
+/* The last blob the worker sealed for this account. A save made before XP
+   proofs existed can migrate once by presenting it. */
+let lastSealed = '';
 
 function userKey(u) { return String((u && (u.id || u.user_id)) || ''); }
 
@@ -87,6 +94,13 @@ function mergeStores(a, b) {
   out.xp = Math.max(a.xp || 0, b.xp || 0);
   // Finished lessons are a lifetime count, so they never shrink on a reset.
   out.practiced = Math.max(a.practiced || 0, b.practiced || 0);
+  // The proof and the traced count must come from the same side; taking the
+  // highest of each could pair a proof with a count it did not sign.
+  const winner = (b.xp || 0) > (a.xp || 0) ? b
+    : (a.xp || 0) > (b.xp || 0) ? a
+      : (b.traced || 0) >= (a.traced || 0) ? b : a;
+  out.proof = (winner.proof && (winner.xp || 0) === out.xp) ? winner.proof : '';
+  out.traced = winner.traced || 0;
   out.streak = Math.max(a.streak || 0, b.streak || 0);
   out.lastDay = (a.lastDay || '') > (b.lastDay || '') ? a.lastDay : b.lastDay;
   // Weekly XP belongs to one week; keep the numbers from the newer week.
@@ -151,7 +165,8 @@ function serializeSave() {
   });
   const meta = {
     v: 2,
-    xp: store.xp, practiced: store.practiced || 0,
+    xp: store.xp, practiced: store.practiced || 0, traced: store.traced || 0,
+    ...(store.proof ? { proof: store.proof } : {}),
     streak: store.streak, lastDay: store.lastDay,
     weekStart: store.weekStart || '', weekXp: store.weekXp || 0, days: store.days || {},
     lang: store.lang, settingsAt: store.settingsAt || 0, settings: store.settings,
@@ -170,9 +185,11 @@ function parseSave(raw) {
   let meta;
   try { meta = JSON.parse(metaPart); } catch (e) { return null; }
   const out = defaults();
-  ['xp', 'practiced', 'streak', 'lastDay', 'weekStart', 'weekXp', 'settingsAt', 'lang'].forEach(f => {
+  ['xp', 'practiced', 'traced', 'proof', 'streak', 'lastDay', 'weekStart', 'weekXp', 'settingsAt', 'lang'].forEach(f => {
     if (meta[f] !== undefined) out[f] = meta[f];
   });
+  out.traced = Math.max(0, Math.floor(Number(out.traced) || 0));
+  out.proof = typeof out.proof === 'string' ? out.proof : '';
   if (!Number.isFinite(out.practiced)) {
     out.practiced = Math.max(0, Math.ceil((Number(out.xp) || 0) / 100));
   }
@@ -216,14 +233,16 @@ function saveError(res, body, fallback) {
 }
 
 async function sealSave(plain) {
+  const payload = { data: plain };
+  if (!store.proof && lastSealed) payload.legacySealed = lastSealed;
   const res = await rotur.fetch(saveApi('/seal'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ data: plain })
+    body: JSON.stringify(payload)
   });
   const body = res && typeof res.json === 'function' ? await res.json() : null;
   if (!body || typeof body.sealed !== 'string') throw saveError(res, body, 'could not seal save');
-  return body.sealed;
+  return body;
 }
 
 async function openSave(sealed) {
@@ -240,15 +259,22 @@ async function openSave(sealed) {
 /* Accepts the current sealed/compact format and the older JSON object. */
 async function readRemote(raw) {
   if (!raw) return null;
-  if (typeof raw === 'string') return parseSave(raw);
+  // With sealing enabled, anything but a sealed blob could be written straight
+  // into Rotur storage by hand. Refuse it rather than showing unproven XP.
+  const unsealed = () => {
+    if (SAVE_API) throw new Error('stored progress is not sealed');
+  };
+  if (typeof raw === 'string') { unsealed(); return parseSave(raw); }
   if (typeof raw !== 'object') return null;
   if (typeof raw.sealed === 'string') {
     if (!SAVE_API) throw new Error('save is encrypted but no save API is configured');
     const plain = await openSave(raw.sealed);
-    return plain ? parseSave(plain) : null;
+    const parsed = plain ? parseSave(plain) : null;
+    if (parsed) lastSealed = raw.sealed;
+    return parsed;
   }
-  if (typeof raw.data === 'string') return parseSave(raw.data);
-  if ('xp' in raw || 'progress' in raw) return normalize(raw);
+  if (typeof raw.data === 'string') { unsealed(); return parseSave(raw.data); }
+  if ('xp' in raw || 'progress' in raw) { unsealed(); return normalize(raw); }
   return null;
 }
 
@@ -268,7 +294,13 @@ async function pushCloud() {
   let encrypted = false;
   if (SAVE_API && typeof rotur.fetch === 'function') {
     try {
-      value = { v: 2, sealed: await sealSave(plain), at: Date.now() };
+      const sealed = await sealSave(plain);
+      if (sealed.proof) {
+        store.proof = sealed.proof;
+        persistLocal();
+      }
+      lastSealed = sealed.sealed;
+      value = { v: 2, sealed: sealed.sealed, at: Date.now() };
       encrypted = true;
     } catch (e) {
       if (e && e.rejected) {
@@ -347,8 +379,9 @@ function last7() {
   return out;
 }
 
-function addXp(n) {
-  store.xp += n;
+/* Week and daily history only; used after the worker sets the XP total. */
+function recordXp(n) {
+  if (!n) return;
   const wk = weekKey();
   if (store.weekStart !== wk) { store.weekStart = wk; store.weekXp = 0; }
   store.weekXp = (store.weekXp || 0) + n;
@@ -356,6 +389,11 @@ function addXp(n) {
   store.days = store.days || {};
   store.days[day] = (store.days[day] || 0) + n;
   pruneDays();
+}
+
+function addXp(n) {
+  store.xp += n;
+  recordXp(n);
 }
 
 /* The card names the unit being practised and links straight to it; otherwise
@@ -367,11 +405,13 @@ function activityPayload() {
     id: 'lern',
     title: 'lern',
     details: `${label} - ${stats.complete}/${stats.total} units`,
-    status: `${store.weekXp || 0} XP this week - ${store.streak} day streak`,
+    status: `${store.weekXp || 0} XP this week - ${store.streak} day streak`
+      + (store.traced ? ` - ${store.traced} traced` : ''),
     url: `${SITE}/#/${store.lang}`,
     // kept as-is by Rotur, so friends can read exact numbers
     lern: {
-      xp: store.xp, week: store.weekXp || 0, streak: store.streak,
+      xp: store.xp, practiced: store.practiced || 0, traced: store.traced || 0,
+      week: store.weekXp || 0, streak: store.streak,
       week_start: store.weekStart || '', days: weekSeries()
     }
   };
@@ -513,6 +553,7 @@ async function signInChanged(next) {
     authError = '';
     store = defaults();
     lesson = null;
+    lastSealed = '';
     saveState = 'idle';
     clearTimeout(cloudTimer);
     cloudTimer = null;
@@ -527,6 +568,7 @@ async function signInChanged(next) {
   user = { ...next, id: key };
   store = loadStore(key);
   lesson = null;
+  lastSealed = '';   // a previous account's blob cannot migrate this one
   resetArm = false;
   authError = '';
   saveState = 'idle';
@@ -717,6 +759,7 @@ function isChoice(q) { return ['tr2en', 'hear', 'en2tr'].includes(q.kind); }
 function cur() { return lesson.qs[lesson.i]; }
 
 function makeQuestion(kind, w, pool) {
+  if (kind === 'trace') return { kind, word: w, prompt: 'Trace the character' };
   const group = shuffle([w, ...pick(pool.filter(x => x !== w), 3)]);
   const label = langs[store.lang].label;
   const roman = !!langs[store.lang].roman;   // ja, zh, ko: type a romanisation
@@ -768,11 +811,12 @@ function buildPlacement() {
   return qs;
 }
 
-function newLesson(mode, qs, unitIndex) {
+function newLesson(mode, qs, unitIndex, token, words) {
   lesson = {
-    mode, qs, unitIndex, i: 0, picked: null, typed: '', checked: false, correct: false,
+    mode, qs, unitIndex, token: token || '', unitWords: words || null, first: {},
+    i: 0, picked: null, typed: '', checked: false, correct: false,
     right: 0, wrong: 0, hearts: maxHearts, requeued: 0, spoken: -1, results: {}, hint: false,
-    trace: false, traceDone: false
+    trace: false, traceDone: false, tracedExtra: 0, finishing: false
   };
   view = 'lesson';
   render();
@@ -807,14 +851,82 @@ function applyDeepLink() {
   return true;
 }
 
-function startLesson(i) {
-  if (!user) return;
+/* Review words are chosen in the browser, but the worker validates each
+   reference and still grades the answers, so the list only picks practice. */
+function reviewRefs(unit) {
+  const out = [];
+  for (const w of unit.words) {
+    let found = null;
+    for (const u of units()) {
+      const wi = u.words.indexOf(w);
+      if (wi >= 0) { found = [u.id, wi]; break; }
+    }
+    if (!found) return null;
+    out.push(found);
+  }
+  return out;
+}
+
+async function postLesson(path, payload) {
+  const res = await rotur.fetch(saveApi(path), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const body = res && typeof res.json === 'function' ? await res.json() : null;
+  if (!res || res.ok === false) {
+    const err = new Error((body && body.error) || 'the lesson service did not answer');
+    err.code = body && body.code;
+    err.status = res && res.status;
+    throw err;
+  }
+  return body || {};
+}
+
+async function startLesson(i) {
+  if (!user || starting) return;
   const unit = courseUnits()[i];
   if (!unit) return;
-  lessonStartedAt = Date.now();
-  newLesson('lesson', buildLesson(unit), i);
-  setHash('/' + store.lang + '/' + unit.id);
-  pushActivity();
+  startError = '';
+  if (!SAVE_API || !rotur || typeof rotur.fetch !== 'function') {
+    // No worker configured: the local-only app still works, without checked XP.
+    lessonStartedAt = Date.now();
+    newLesson('lesson', buildLesson(unit), i, '', unit.words);
+    setHash('/' + store.lang + '/' + unit.id);
+    pushActivity();
+    return;
+  }
+  starting = true;
+  try {
+    const payload = { lang: store.lang, unit: unit.id, audio: audioOn() };
+    if (unit.review) {
+      const refs = reviewRefs(unit);
+      if (!refs) throw new Error('could not prepare this review');
+      payload.refs = refs;
+    }
+    if (store.proof) payload.proof = store.proof;
+    else if (lastSealed) payload.legacySealed = lastSealed;
+    const body = await postLesson('/lesson/start', payload);
+    const qs = (Array.isArray(body.q) ? body.q : []).map(([kind, wi]) => {
+      const w = unit.words[wi];
+      return w ? makeQuestion(kind, w, unit.words) : null;
+    });
+    if (typeof body.token !== 'string' || !body.token || qs.length !== 10 || qs.some(q => !q)) {
+      throw new Error('the lesson service sent an incomplete lesson');
+    }
+    lessonStartedAt = Date.now();
+    newLesson('lesson', qs, i, body.token, unit.words);
+    setHash('/' + store.lang + '/' + unit.id);
+    pushActivity();
+  } catch (e) {
+    view = 'home';
+    startError = e && e.code === 'invalid_proof'
+      ? 'Your saved XP could not be verified. Save once in Settings, then try again.'
+      : 'Could not start a checked lesson. Check your connection and try again.';
+    render();
+  } finally {
+    starting = false;
+  }
 }
 
 /* Snapshot of the running lesson: question kind plus the word's position in
@@ -835,42 +947,70 @@ function lessonSnapshot() {
   }
   if (lesson.mode !== 'lesson') return null;
   const unit = courseUnits()[lesson.unitIndex];
-  if (!unit) return null;
+  const words = lesson.unitWords || (unit && unit.words);
+  if (!unit || !words) return null;
   const qs = lesson.qs.map(q => {
-    const wi = unit.words.indexOf(q.word);
+    const wi = words.indexOf(q.word);
     return wi < 0 ? '' : `${q.kind}:${wi}`;
   }).filter(Boolean);
   if (!qs.length) return null;
-  return {
+  const snap = {
     m: 'l', l: store.lang, u: unit.id, i: lesson.i,
-    h: lesson.hearts, r: lesson.right, w: lesson.wrong, q: qs
+    h: lesson.hearts, r: lesson.right, w: lesson.wrong, q: qs,
+    ...(lesson.token ? { t: lesson.token } : {}),
+    ...(lesson.tracedExtra ? { tx: lesson.tracedExtra } : {}),
+    a: Object.keys(lesson.first || {}).map(k => [Number(k), String(lesson.first[k]).slice(0, 300)])
   };
+  if (unit.review) {
+    const refs = reviewRefs({ words });
+    if (!refs) return null;
+    snap.rw = refs;
+  }
+  return snap;
 }
 
 function resumeLesson(snap) {
   if (!snap) return false;
   if (snap.m === 'p') return resumePlacement(snap);
   if (!snap.u) return false;
+  // A checked lesson needs its worker ticket; an old snapshot cannot pay out.
+  if (SAVE_API && !snap.t) return false;
   const key = snap.l && langs[snap.l] ? snap.l : store.lang;
   store.lang = key;
   const list = courseUnits();
   const idx = list.findIndex(u => u.id === snap.u);
   if (idx < 0 || !isOpen(idx)) return false;
-  const unit = list[idx];
+  let unit = list[idx];
+  if (unit.review) {
+    // Review pools are random; rebuild the exact words the ticket was issued for.
+    const refs = Array.isArray(snap.rw) ? snap.rw : [];
+    const all = units();
+    const words = refs.map(ref => {
+      if (!Array.isArray(ref) || ref.length !== 2) return null;
+      const u = all.find(x => x.id === ref[0]);
+      return u && u.words[ref[1]] ? u.words[ref[1]] : null;
+    }).filter(Boolean);
+    if (words.length < 4) return false;
+    unit = { ...unit, words };
+  }
   const qs = (Array.isArray(snap.q) ? snap.q : [])
     .map(tok => {
-      const m = /^(tr2en|hear|en2tr|listen|type):(\d+)$/.exec(String(tok));
+      const m = /^(tr2en|hear|en2tr|listen|type|trace):(\d+)$/.exec(String(tok));
       const w = m ? unit.words[Number(m[2])] : null;
       return w ? makeQuestion(m[1], w, unit.words) : null;
     })
     .filter(Boolean);
   if (qs.length < 4) return false;
   lessonStartedAt = Date.now();
-  newLesson('lesson', qs, idx);
+  newLesson('lesson', qs, idx, snap.t, unit.words);
   lesson.i = Math.min(Math.max(0, Number(snap.i) || 0), qs.length - 1);
   lesson.hearts = Math.max(1, Math.min(maxHearts, Number(snap.h) || maxHearts));
   lesson.right = Number(snap.r) || 0;
   lesson.wrong = Number(snap.w) || 0;
+  lesson.tracedExtra = Math.max(0, Math.min(200, Number(snap.tx) || 0));
+  (Array.isArray(snap.a) ? snap.a : []).forEach(row => {
+    if (Array.isArray(row) && row.length === 2) lesson.first[row[0]] = String(row[1]).slice(0, 300);
+  });
   lesson.picked = null;
   lesson.typed = '';
   lesson.checked = false;
@@ -913,6 +1053,8 @@ function resumePlacement(snap) {
 
 function check() {
   const q = cur();
+  if (q.kind === 'trace') return;   // drawing is submitted by the quiz
+  const retry = !!q.retry;
   let ok;
   if (isChoice(q)) {
     if (lesson.picked === null) return;
@@ -921,14 +1063,20 @@ function check() {
     if (!lesson.typed.trim()) return;
     ok = matches(lesson.typed, q.accept);
   }
+  if (!retry && lesson.first[lesson.i] === undefined) {
+    lesson.first[lesson.i] = isChoice(q) ? lesson.picked : lesson.typed;
+  }
   lesson.checked = true;
   lesson.correct = ok;
-  if (ok) lesson.right++;
+  if (retry) {
+    // A retried question still gives feedback, but only the first answer can
+    // pay XP, and it does not cost another heart.
+  } else if (ok) lesson.right++;
   else {
     lesson.wrong++;
     if (lesson.mode === 'lesson') {
       lesson.hearts--;
-      if (lesson.requeued < 4) { lesson.qs.push({ ...q }); lesson.requeued++; }
+      if (lesson.requeued < 4) { lesson.qs.push({ ...q, retry: true }); lesson.requeued++; }
     }
   }
   if (lesson.mode === 'placement') {
@@ -939,6 +1087,19 @@ function check() {
   const s = store.settings;
   if (s.autoPlay && s.voiceOn && !['listen', 'hear'].includes(q.kind)) speak(q.word.t);
   persist();   // autosave every answer, so a reload resumes here
+  render();
+}
+
+/* The drawing quiz finished (or the player skipped it). A completed trace is
+   worth its own small bonus; the worker records it when the lesson finishes. */
+function answerTrace(done) {
+  if (!lesson || view !== 'lesson' || lesson.checked) return;
+  const q = cur();
+  if (!q || q.kind !== 'trace') return;
+  lesson.first[lesson.i] = done ? '1' : '0';
+  lesson.checked = true;
+  lesson.correct = !!done;
+  persist();
   render();
 }
 
@@ -959,14 +1120,58 @@ function next() {
   render();
 }
 
-function finishLesson() {
+async function finishLesson() {
+  if (!lesson || lesson.finishing) return;
   const list = courseUnits();
   const u = list[lesson.unitIndex];
   const nx = list[lesson.unitIndex + 1];
   const p = prog();
   const was = p.done[u.id] || 0;
-  const gained = lesson.right * 10;
-  addXp(gained);
+  let gained = 0;
+  let right = lesson.right;
+
+  if (lesson.token && SAVE_API && rotur && typeof rotur.fetch === 'function') {
+    lesson.finishing = true;
+    view = 'done';
+    info = { pending: true, unlocked: '' };
+    render();
+    // Retried questions are appended for practice; only the ten issued ones
+    // are graded, and only their first answers count.
+    const answers = lesson.qs.slice(0, lessonLength)
+      .map((q, i) => [i, lesson.first[i] === undefined ? '' : lesson.first[i]]);
+    const payload = { token: lesson.token, answers, tracedExtra: lesson.tracedExtra || 0 };
+    if (store.proof) payload.proof = store.proof;
+    else if (lastSealed) payload.legacySealed = lastSealed;
+    try {
+      const body = await postLesson('/lesson/finish', payload);
+      if (typeof body.proof !== 'string' || !Number.isFinite(body.xp)) {
+        throw new Error('the lesson service did not return an XP proof');
+      }
+      store.proof = body.proof;
+      store.xp = body.xp;
+      store.traced = Math.max(0, Number(body.traced) || 0);
+      gained = Math.max(0, Number(body.gained) || 0);
+      right = Math.max(0, Number(body.right) || 0);
+      info.traces = Math.max(0, Number(body.traces) || 0);
+      recordXp(gained);
+    } catch (e) {
+      lesson.finishing = false;
+      info = {
+        error: e && e.code === 'lesson_expired'
+          ? 'This lesson ticket expired. Start the unit again to earn its XP.'
+          : e && e.code === 'xp_changed'
+            ? 'Your XP changed on another device, so this lesson could not be added. Start it again.'
+            : 'The lesson could not record its XP. Retry now, or go back; your answers are still here.'
+      };
+      render();
+      return;
+    }
+  } else {
+    gained = lesson.right * 10;
+    right = lesson.right;
+    addXp(gained);
+  }
+
   store.practiced = (store.practiced || 0) + 1;
   p.done[u.id] = was + 1;
   if (store.lastDay !== today()) {
@@ -975,7 +1180,7 @@ function finishLesson() {
     store.lastDay = today();
   }
   persist();
-  info = { gained, unlocked: !was && nx && !u.review && !nx.review ? nx.title : '' };
+  info = { gained, right, traces: info.traces || 0, unlocked: !was && nx && !u.review && !nx.review ? nx.title : '' };
   view = 'done';
   render();
   pushActivity();
@@ -1003,6 +1208,7 @@ function go(v) {
   view = v;
   lesson = null;
   resetArm = false;
+  startError = '';
   setHash('/' + store.lang);
   render();
   pushActivity();
@@ -1097,6 +1303,7 @@ function renderHome() {
     </div>
     <div class="langs"><div class="sand-segmented">${seg}</div></div>
     ${chips()}
+    ${startError ? `<div class="sand-alert sand-alert-error">${esc(startError)}</div>` : ''}
     <div class="sand-card progress">
       <div class="row">
         <p class="grow">${langs[store.lang].label} progress</p>
@@ -1166,7 +1373,9 @@ function loadStrokes() {
 }
 
 async function mountStrokes() {
-  if (view !== 'lesson' || !lesson || !lesson.hint) return;
+  if (view !== 'lesson' || !lesson) return;
+  const q = cur();
+  if (!lesson.hint && (!q || q.kind !== 'trace' || lesson.checked)) return;
   if (typeof document.querySelectorAll !== 'function') return;
   const boxes = Array.prototype.slice.call(document.querySelectorAll('[data-hanzi]'));
   if (!boxes.length) return;
@@ -1181,7 +1390,9 @@ async function mountStrokes() {
     return;
   }
   if (seq !== strokeSeq) return;
-  const tracing = !!lesson.trace && boxes.length === 1;
+  const drawing = cur();
+  const traceQuestion = !!drawing && drawing.kind === 'trace' && !lesson.checked;
+  const tracing = (traceQuestion || (!!lesson.trace && !traceQuestion)) && boxes.length === 1;
   boxes.forEach((box, n) => {
     const char = box.getAttribute('data-hanzi');
     if (!char) return;
@@ -1194,7 +1405,12 @@ async function mountStrokes() {
         drawingWidth: 5, drawingColor: '#efbcd5', drawingFadeDuration: 400
       });
       if (tracing && typeof writer.quiz === 'function') {
-        traceCharacter(writer);
+        traceCharacter(writer, traceQuestion ? () => answerTrace(true) : () => {
+          if (lesson && lesson.mode === 'lesson') {
+            lesson.tracedExtra = Math.min(200, (lesson.tracedExtra || 0) + 1);
+            persist();
+          }
+        });
       } else if (prefersReducedMotion() && typeof writer.showCharacter === 'function') {
         writer.showCharacter();
       } else {
@@ -1208,7 +1424,7 @@ async function mountStrokes() {
 
 /* Hands the character over to Hanzi Writer's quiz: draw each stroke in order,
    it checks where the stroke starts and ends. */
-function traceCharacter(writer) {
+function traceCharacter(writer, onComplete) {
   const status = document.getElementById('trace-status');
   const say = msg => { if (status) status.textContent = msg; };
   try {
@@ -1223,6 +1439,7 @@ function traceCharacter(writer) {
           ? `Traced with ${misses} slip${misses === 1 ? '' : 's'}. Trace it again to polish it.`
           : 'Every stroke in the right order. Nice.');
         if (lesson) lesson.traceDone = true;
+        if (onComplete) onComplete(summary);
       }
     });
   } catch (e) {
@@ -1241,13 +1458,22 @@ function renderLesson() {
   const w = q.word;
   const bigCls = code ? 'big mono' : 'big';
   let head = '';
-  if (q.kind === 'tr2en') head = `<div class="${bigCls}">${esc(w.t)}</div>${showPron ? `<p class="muted center">${esc(w.kana || w.p)}</p>` : ''}${lesson.mode === 'lesson' ? speakRow(false) : ''}`;
+  if (q.kind === 'trace') head = `<div class="big">${esc(w.en)}</div>`;
+  else if (q.kind === 'tr2en') head = `<div class="${bigCls}">${esc(w.t)}</div>${showPron ? `<p class="muted center">${esc(w.kana || w.p)}</p>` : ''}${lesson.mode === 'lesson' ? speakRow(false) : ''}`;
   else if (q.kind === 'en2tr') head = `<div class="big">${esc(w.en)}</div>`;
   else if (q.kind === 'type') head = `<div class="big">${esc(langs[store.lang].roman ? w.t : w.en)}</div>`;
   else head = speakRow(true) || `<p class="muted center">Audio is off. Enable voice in settings.</p>`;
 
   let body = '';
-  if (isChoice(q)) {
+  if (q.kind === 'trace') {
+    body = lesson.checked
+      ? `<div class="sand-card center"><div class="big">${esc(w.t)}</div><p class="muted">${lesson.correct ? 'Traced - +5 XP.' : 'Skipped - no trace bonus.'}</p></div>`
+      : `<div class="sand-card strokes-card">
+          <div class="strokes strokes--trace" data-hanzi="${esc(w.t)}" role="img" aria-label="Trace ${esc(w.t)}"><p class="muted center">Loading stroke order...</p></div>
+          ${w.hint ? `<p class="muted center">${esc(w.hint)}</p>` : ''}
+          <p class="muted center" id="trace-status">Draw each stroke in order, starting where it begins.</p>
+        </div>`;
+  } else if (isChoice(q)) {
     body = `<div class="grid">${q.opts.map(o => {
       let cls = 'sand-btn choice' + (code && q.kind === 'en2tr' ? ' mono' : '');
       if (lesson.checked) {
@@ -1263,9 +1489,15 @@ function renderLesson() {
 
   let feedback = '';
   if (lesson.checked) {
-    feedback = lesson.correct
-      ? `<div class="sand-alert sand-alert-success">Correct - ${esc(reveal(w))}</div>`
-      : `<div class="sand-alert sand-alert-error">Answer: ${esc(reveal(w))}</div>`;
+    if (q.kind === 'trace') {
+      feedback = lesson.correct
+        ? `<div class="sand-alert sand-alert-success">Traced ${esc(w.t)} - +5 XP</div>`
+        : `<div class="sand-alert sand-alert-info">Skipped - no trace bonus for this one.</div>`;
+    } else {
+      feedback = lesson.correct
+        ? `<div class="sand-alert sand-alert-success">Correct - ${esc(reveal(w))}</div>`
+        : `<div class="sand-alert sand-alert-error">Answer: ${esc(reveal(w))}</div>`;
+    }
   }
 
   return `
@@ -1276,7 +1508,7 @@ function renderLesson() {
     </div>
     <p class="muted">${esc(q.prompt)}</p>
     <div class="sand-card">${head}</div>
-    ${w.hint ? (lesson.hint
+    ${w.hint && q.kind !== 'trace' ? (lesson.hint
       ? `<div class="sand-card strokes-card">
           ${canAnimate(w) ? `<div class="strokes ${lesson.trace ? 'strokes--trace' : ''}" data-hanzi="${esc(w.t)}" role="img" aria-label="${lesson.trace ? 'Trace' : 'Stroke order for'} ${esc(w.t)}"><p class="muted center">Loading stroke order...</p></div>` : ''}
           <p class="muted center">${esc(w.hint)}</p>
@@ -1294,16 +1526,32 @@ function renderLesson() {
     <div class="push">
       ${lesson.checked
         ? `<button class="sand-btn sand-btn--primary sand-btn--full" data-act="next">Continue</button>`
-        : `<button class="sand-btn sand-btn--primary sand-btn--full" data-act="check">Check</button>`}
+        : q.kind === 'trace'
+          ? `<button class="sand-btn sand-btn--ghost sand-btn--full" data-act="skipTrace">Skip tracing</button>`
+          : `<button class="sand-btn sand-btn--primary sand-btn--full" data-act="check">Check</button>`}
     </div>`;
 }
 
 function renderDone() {
+  if (info.pending) {
+    return `
+      <div class="top"><h2>Lesson complete</h2>${chips()}</div>
+      <div class="sand-card center"><p class="muted">Recording your XP with the lesson service...</p></div>`;
+  }
+  if (info.error) {
+    return `
+      <div class="top"><h2>Lesson complete</h2>${chips()}</div>
+      <div class="sand-alert sand-alert-error">${esc(info.error)}</div>
+      <div class="push grid">
+        <button class="sand-btn sand-btn--primary sand-btn--full" data-act="finish">Retry recording</button>
+        <button class="sand-btn sand-btn--full" data-act="home">Back to course</button>
+      </div>`;
+  }
   return `
     <div class="top"><h2>Lesson complete</h2>${chips()}</div>
     <div class="sand-card center">
       <div class="big">+${info.gained} XP</div>
-      <p class="muted">${lesson.right} correct, ${lesson.wrong} wrong</p>
+      <p class="muted">${info.right} correct${info.traces ? `, ${info.traces} traced` : ''}, ${lesson.wrong} wrong</p>
     </div>
     ${info.unlocked ? `<div class="sand-alert sand-alert-info">Unlocked: ${esc(info.unlocked)}</div>` : ''}
     <div class="push grid">
@@ -1591,7 +1839,7 @@ function render() {
     const auto = s.autoPlay && (q.kind === 'tr2en' || (q.kind === 'type' && store.lang === 'ja'));
     if (ttsOk && s.voiceOn && lesson.mode === 'lesson' && (forced || auto)) setTimeout(() => speak(q.word.t), 200);
   }
-  if (lesson.hint) mountStrokes();
+  if (lesson.hint || (q && q.kind === 'trace')) mountStrokes();
   const t = document.getElementById('typed');
   if (t && !lesson.checked) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
 }
@@ -1609,6 +1857,8 @@ document.getElementById('app').addEventListener('click', e => {
   else if (act === 'friends') openFriends();
   else if (act === 'hint') { lesson.hint = true; lesson.trace = false; render(); }
   else if (act === 'trace') { lesson.hint = true; lesson.trace = true; render(); }
+  else if (act === 'skipTrace') answerTrace(false);
+  else if (act === 'finish') finishLesson();
   else if (act === 'retry') location.reload();
   else if (act === 'start') startLesson(Number(v));
   else if (act === 'placement') startPlacement();

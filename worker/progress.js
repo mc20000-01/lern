@@ -29,8 +29,8 @@ const MAX_LESSON_XP = 100;                 // 10 questions, 10 XP each
 const MAX_DAYS = 8;                        // the page keeps 7, allow one clock skew
 
 const META_FIELDS = new Set([
-  "v", "xp", "practiced", "streak", "lastDay", "weekStart", "weekXp", "days",
-  "lang", "settingsAt", "settings", "placed", "lesson", "order",
+  "v", "xp", "practiced", "traced", "proof", "streak", "lastDay", "weekStart",
+  "weekXp", "days", "lang", "settingsAt", "settings", "placed", "lesson", "order",
 ]);
 
 const SETTINGS = {
@@ -44,9 +44,20 @@ const SETTINGS = {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOKEN = /^(\d{1,2})-(\d{1,3}|r)\.(\d{1,3})$/;
-const LESSON_TOKEN = /^(?:tr2en|hear|en2tr|listen|type):\d{1,3}(?::\d{1,3})?$/;
+const LESSON_TOKEN = /^(?:tr2en|hear|en2tr|listen|type|trace):\d{1,3}(?::\d{1,3})?$/;
 
 const isInt = n => Number.isInteger(n);
+
+/* The parsed meta blob, for routes that check signatures outside validateSave. */
+export function saveMeta(raw) {
+  const cut = String(raw).indexOf("#");
+  try {
+    const meta = JSON.parse(cut < 0 ? "{}" : String(raw).slice(cut + 1));
+    return meta && typeof meta === "object" && !Array.isArray(meta) ? meta : null;
+  } catch (e) {
+    return null;
+  }
+}
 const isPlain = v => !!v && typeof v === "object" && !Array.isArray(v);
 const fail = error => ({ ok: false, error });
 
@@ -56,7 +67,7 @@ function isDate(value) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 
-function checkLesson(snap) {
+function checkLesson(snap, legacy) {
   if (!isPlain(snap)) return "lesson snapshot must be an object";
   if (snap.m !== "l" && snap.m !== "p") return "lesson snapshot has an unknown mode";
   if (!isInt(snap.i) || snap.i < 0 || snap.i > 500) return "lesson position is out of range";
@@ -76,6 +87,31 @@ function checkLesson(snap) {
       return "lesson unit is malformed";
     }
     if (!isInt(snap.h) || snap.h < 0 || snap.h > 5) return "lesson hearts are out of range";
+    if (snap.t === undefined && legacy) {
+      // Saved before the worker issued lessons; the page drops it instead of
+      // resuming a lesson it cannot finish.
+    } else if (typeof snap.t !== "string" || !snap.t || snap.t.length > 6000) {
+      return "lesson ticket is missing or malformed";
+    }
+    if (snap.rw !== undefined) {
+      if (!Array.isArray(snap.rw) || snap.rw.length > 24) return "review words are malformed";
+      for (const ref of snap.rw) {
+        if (!Array.isArray(ref) || ref.length !== 2) return "review word is malformed";
+        if (typeof ref[0] !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(ref[0])) return "review word is malformed";
+        if (!isInt(ref[1]) || ref[1] < 0 || ref[1] > 500) return "review word is malformed";
+      }
+    }
+    if (snap.tx !== undefined && (!isInt(snap.tx) || snap.tx < 0 || snap.tx > 200)) {
+      return "practice trace count is out of range";
+    }
+    if (snap.a !== undefined) {
+      if (!Array.isArray(snap.a) || snap.a.length > 20) return "lesson answers are malformed";
+      for (const row of snap.a) {
+        if (!Array.isArray(row) || row.length !== 2) return "lesson answers are malformed";
+        if (!isInt(row[0]) || row[0] < 0 || row[0] > 19) return "lesson answers are malformed";
+        if (typeof row[1] !== "string" || row[1].length > 300) return "lesson answers are malformed";
+      }
+    }
   } else if (snap.res !== undefined) {
     if (!Array.isArray(snap.res) || snap.res.length > 200) return "lesson results are malformed";
     for (const row of snap.res) {
@@ -120,6 +156,13 @@ function checkMeta(meta, now, legacy) {
   }
   if (meta.xp > meta.practiced * MAX_LESSON_XP) {
     return { error: "xp is higher than the recorded lessons could earn" };
+  }
+  if (meta.traced !== undefined
+    && (!isInt(meta.traced) || meta.traced < 0 || meta.traced > 1_000_000)) {
+    return { error: "traced count is out of range" };
+  }
+  if (meta.proof !== undefined && (typeof meta.proof !== "string" || meta.proof.length > 6000)) {
+    return { error: "xp proof is malformed" };
   }
 
   if (!isInt(meta.weekXp) || meta.weekXp < 0 || meta.weekXp > meta.xp) {
@@ -187,7 +230,7 @@ function checkMeta(meta, now, legacy) {
   }
 
   if (meta.lesson !== undefined) {
-    const problem = checkLesson(meta.lesson);
+    const problem = checkLesson(meta.lesson, legacy);
     if (problem) return { error: problem };
   }
 

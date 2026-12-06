@@ -12,7 +12,7 @@ index.html        page shell, CSS/JS links, worker endpoints
 assets/app.css    app styles on top of the sand design system
 js/data.js        all course content (langs -> units -> words)
 js/app.js         lesson engine, Rotur sign-in, saves, activity, friends
-worker/           serverless functions: seal/open saves, grant XP badges
+worker/           serverless functions: issue and grade lessons, seal/open saves, badges
 CNAME             custom domain for GitHub Pages
 ```
 
@@ -33,7 +33,9 @@ by stroke instead, using [Hanzi Writer](https://hanziwriter.org) and its Make Me
 from jsDelivr; the radical note stays below it as a caption. "Trace it" switches to Hanzi
 Writer's drawing quiz: the player draws each stroke in order, with a hint after two misses and
 a mistake/total message on completion. The library loads lazily on the first hint, and if it
-cannot load the lesson falls back to the note. Units without a hint show no button. Hints are assigned from `CJK_HINTS` in `js/data.js` by character, so the same
+cannot load the lesson falls back to the note. A traceable character can also be issued as a
+trace question in the lesson itself: the quiz replaces the keyboard answer, pays 5 XP instead
+of 10, and can be skipped (no XP, no heart). Units without a hint show no button. Hints are assigned from `CJK_HINTS` in `js/data.js` by character, so the same
 character has the same note in both courses.
 
 Units unlock in order. A "Mixed review" unit is generated at the top of each path from words in
@@ -65,9 +67,11 @@ One compact string, not a JSON tree:
 
 Before the `#`, each `|` part is `<language>-<unit>.<completions>` using indices into `langs`
 and the language's unit list; `r` means the mixed review unit. After the `#`, a small JSON blob
-holds XP, the lifetime count of finished lessons (`practiced`), streak, week, daily XP, current
-language, settings, the settings stamp and, while a lesson is running, a `lesson` snapshot. A
-fresh account is `#{"v":2,...}`.
+holds XP, the lifetime count of finished lessons (`practiced`), characters traced in lessons
+(`traced`), the worker's XP `proof`, streak, week, daily XP, current language, settings, the
+settings stamp and, while a lesson is running, a `lesson` snapshot. A fresh account is
+`#{"v":2,...}`. The proof is a signed token over XP and `traced`; the worker will not seal a
+save whose proof does not match those numbers.
 
 Parsing is defensive: unknown tokens, out-of-range indices and missing keys are ignored, and
 older JSON-object saves (`{v:1, xp, progress}`) are still accepted and migrated on the next save.
@@ -82,10 +86,16 @@ With the worker configured, the string is encrypted before it reaches storage:
 1. the page posts it to `POST /seal`;
 2. the worker checks the progress string against the real courses (see `worker/progress.js`),
    and answers `422` if it cannot be a real save;
-3. a valid string is encrypted with AES-GCM, keyed by `PROGRESS_KEY` (server-side secret) and
-   bound to the caller's username;
-4. only `{ v: 2, sealed: "<iv>.<ciphertext>" }` is written to Rotur storage;
+3. if it carries a `proof`, the worker verifies that the proof's XP and `traced` match the save;
+   a save without a proof is only accepted once, when the request also carries the previous
+   worker-sealed blob and that blob's XP matches (the upgrade path for existing accounts);
+4. a valid string is encrypted with AES-GCM, keyed by `PROGRESS_KEY` (server-side secret) and
+   bound to the caller's username, and only `{ v: 2, sealed: "<iv>.<ciphertext>" }` is written;
 5. loading sends it to `POST /open`, which checks it again before returning it.
+
+Proofs come from `POST /lesson/finish`; see [Lessons](#lessons). A plaintext or unsealed blob
+written straight into Rotur storage is refused once `LERN_SAVE_API` is set, so it cannot be
+shown as progress.
 
 A save the worker refuses is never uploaded and never falls back to plaintext; the header shows
 `Save blocked` and the local copy is kept. A sealed save already on the account that fails the
@@ -96,10 +106,11 @@ key lives only on the worker. Without the worker, saves are still compact but pl
 home header says `Unencrypted` instead of `Saved`.
 
 Validation rejects unknown units, bad types, impossible weeks or streaks, repeated entries and
-XP beyond what the player's finished lessons could pay. It cannot prove the lessons were really
-played: the client reports the counts. For progress that the server itself cannot be talked out
-of, the worker would have to issue the questions and grade them; the current split is documented
-in `worker/README.md`.
+XP beyond what the player's finished lessons could pay. XP itself is no longer client-reported:
+the worker issues each lesson's ten questions, keeps them in a signed ticket, and grades every
+answer at the end. What the worker still has to take on trust is the drawing itself (Hanzi
+Writer checks it in the browser) and that the player was a person rather than a script reading
+`js/data.js`. The exact limits are in `worker/README.md`.
 
 ### Autosave
 
@@ -111,13 +122,32 @@ lessons keep working.
 
 ### Resuming
 
-The `lesson` snapshot is `{m, l, u, i, h, r, w, q}`: mode, language, unit id, question index,
-hearts, right and wrong counts, and the question list as `kind:wordIndex`. Placement tests use
+The `lesson` snapshot is `{m, l, u, i, h, r, w, q, t, a}`: mode, language, unit id, question
+index, hearts, right and wrong counts, the question list as `kind:wordIndex`, the worker ticket,
+the first answers given so far and the count of practice traces `tx`. Review lessons also store `rw`, the word references their
+random pool was built from, so a reload does not rebuild a different review. Placement tests use
 `{m: "p", i, r, w, q, res}`, where each question is `kind:unitIndex:wordIndex` and `res` holds
 the per-unit right/total counts collected so far. After a reload or on another device, sign-in
-rebuilds the same questions and continues at the saved index, hearts and results included.
-Quitting clears it, and a finished lesson or placement writes no snapshot. A lesson you were in
-wins over the home screen but not over a deep link.
+rebuilds the same questions and continues at the saved index, hearts and results included. A
+snapshot without a ticket is dropped when the worker is configured, because its XP cannot be
+paid. Quitting clears it, and a finished lesson or placement writes no snapshot. A lesson you
+were in wins over the home screen but not over a deep link.
+
+## Lessons
+
+Starting a unit posts to `POST /lesson/start` with the language, unit id, language audio setting
+and a review word list when needed. The worker replies with a signed ticket and ten
+`[kind, wordIndex]` questions. The page renders only those, and on the last question posts the
+ticket plus the first answer to each to `POST /lesson/finish`.
+
+The worker checks that the ticket belongs to the caller, has not expired (seven days), and was
+issued at the caller's current XP. It grades the text answers against the course data and pays
+10 XP each; each issued trace question that was completed pays 5. A retried question never pays
+twice, and replaying a finished ticket returns the same total rather than more. The response
+includes a new proof and the new `traced` count, which the page stores in its next save.
+
+No worker configured means the old fully local lesson engine: everything still works, but the
+page itself awards XP (`Unencrypted`, no badges).
 
 ### Merging
 
@@ -127,6 +157,8 @@ On sign-in the cache and the account save are merged:
 - weekly XP comes from the newer week;
 - `practiced` (lifetime lessons) keeps the highest count, since a reset never lowers it;
 - settings come from the newer `settingsAt` stamp;
+- `traced` keeps the higher count, and the winner's proof is kept only when its XP is the
+  winner's XP;
 - a merged result that differs from what the account held is pushed back.
 
 Local `localStorage` is only a cache, keyed `lern:<user id>`, so two accounts on one browser never
@@ -149,12 +181,13 @@ rotur.socket.addActivity({
   status: "120 XP this week - 4 day streak",
   url: "https://lern.sdisk.us/#/ja/hira2",
   start_time: Date.now(),
-  lern: { xp: 420, week: 120, streak: 4 }
+  lern: { xp: 420, week: 120, streak: 4, traced: 18 }
 });
 ```
 
 When not in a lesson it reads `lern`, `<language> - 3/39 units`, the weekly XP and links to the
-course. The card is refreshed after each save and removed on sign-out or when the tab closes.
+course; the status text ends with the lifetime traced characters once there are any, and the
+`lern` field carries them as `traced` for the profile card. The card is refreshed after each save and removed on sign-out or when the tab closes.
 Settings has a `Show XP on Rotur` switch (on by default, synced).
 
 `Friends this week` lists Rotur friends with Monday-to-Sunday XP as a small bar chart (bars
@@ -209,6 +242,8 @@ cd worker
 npm test
 ```
 
-Uses Node's built-in test runner (no dependencies): the worker save validator and course shape,
-plus the page's save/rejection/badge/stroke flows in a small DOM harness. Run
+Uses Node's built-in test runner (no dependencies): `tests/progress.test.mjs` for the save
+validator and course shape, `tests/lessons.test.mjs` for tickets, grading, replay, expiry and
+proofs, and `tests/client.test.mjs` for the page's server lesson, trace, migration,
+save/rejection and badge flows in a small DOM harness. Run
 `node worker/sync-courses.mjs` after changing units so the validator and data stay in sync.

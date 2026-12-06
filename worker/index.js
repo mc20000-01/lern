@@ -2,20 +2,23 @@
  *
  * The only place the Rotur app secret and the save encryption key exist.
  *
- *   POST /badges  { "sealed": "..." }   -> grants the levelled xp badge
- *   POST /seal    { "data": "0-0.1#{}" }-> { "sealed": "<iv>.<ciphertext>" }
- *   POST /open    { "sealed": "..." }   -> { "data": "0-0.1#{}" }
+ *   POST /badges        { "sealed": "..." }   -> grants the levelled xp badge
+ *   POST /lesson/start  { "lang", "unit" }    -> { "token", "q": [[kind, wordIndex], ...] }
+ *   POST /lesson/finish { "token", "answers" }-> { "proof", "xp", "gained", ... }
+ *   POST /seal          { "data": "0-0.1#{}" }-> { "sealed", "proof" }
+ *   POST /open          { "sealed": "..." }   -> { "data": "0-0.1#{}" }
  *
  * Every route needs a signed-in Rotur caller (roturSession checks the SDK's
  * proof header). Sealed saves are AES-GCM with a key derived from
  * PROGRESS_KEY and bound to the caller's username, so one account's blob
  * cannot be opened as another's.
  *
- * /seal and /open both run the plaintext through progress.js first: a save
- * whose numbers cannot be earned (unknown units, XP beyond what its lessons
- * pay for, impossible weeks or streaks) is rejected with 422, never stored.
- * /badges accepts the same sealed save instead of a raw XP number, so a badge
- * cannot be claimed by posting an arbitrary value.
+ * Lessons are issued and graded here (lessons.js). The page never reports a
+ * score: it sends its answers back, the worker grades them against js/data.js
+ * and signs the new XP total. /seal only accepts a save whose xp and traced
+ * count match that signed proof, so editing a save cannot raise XP. A save
+ * from before proofs existed can migrate once with its old sealed blob.
+ * /badges accepts the sealed save and reads XP from the same proof.
  *
  * Secrets: ROTUR_APP_SECRET, SESSION_SECRET, PROGRESS_KEY, optional PROGRESS_KEY_OLD.
  * /badges needs PROGRESS_KEY too, since it reads the XP out of the sealed save.
@@ -27,7 +30,9 @@
 
 import { roturSession, RoturApp } from "rotur-sdk/server";
 
-import { validateSave } from "./progress.js";
+import { validateSave, saveMeta } from "./progress.js";
+import { createLesson, finishLesson } from "./lessons.js";
+import { readXp, signXp } from "./xp.js";
 
 const APP = "app_9662fd6f1061e44d";
 const BADGE = "xp";
@@ -112,10 +117,13 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
     const path = new URL(request.url).pathname;
-    if (!["/badges", "/seal", "/open"].includes(path)) {
+    if (!["/badges", "/lesson/start", "/lesson/finish", "/seal", "/open"].includes(path)) {
       return json({ error: "not found" }, 404, headers);
     }
     if (request.method !== "POST") return json({ error: "method not allowed" }, 405, headers);
+    if (!env.SESSION_SECRET) {
+      return json({ error: "SESSION_SECRET is not set" }, 501, headers);
+    }
 
     const who = await roturSession.fromRequest(request, {
       app: APP,
@@ -138,6 +146,57 @@ export default {
       openKeys.push(env.PROGRESS_KEY_OLD);
     }
 
+    const openAny = async sealed => {
+      for (const key of openKeys) {
+        try {
+          return await openText(sealed, who.username, key);
+        } catch (e) {
+          // try the previous key during a rotation, then give up
+        }
+      }
+      return null;
+    };
+
+    /* The XP a new lesson starts from. A signed proof is the normal path; a
+       legacy sealed blob is only for migrating saves made before proofs. */
+    const readBase = async input => {
+      if (input && input.proof) {
+        const proof = await readXp(env.SESSION_SECRET, input.proof, who.username);
+        if (!proof) return { error: "XP proof is not valid", status: 422 };
+        return { xp: proof.xp, traced: proof.traced };
+      }
+      if (input && input.legacySealed) {
+        if (typeof input.legacySealed !== "string" || input.legacySealed.length > MAX_SEALED) {
+          return { error: "previous save is malformed", status: 400 };
+        }
+        const plain = await openAny(input.legacySealed);
+        if (!plain) return { error: "could not open the previous save", status: 422 };
+        const check = validateSave(plain, Date.now(), true);
+        const meta = saveMeta(plain);
+        if (!check.ok || !meta) return { error: "previous save failed validation", status: 422 };
+        return { xp: meta.xp, traced: meta.traced || 0 };
+      }
+      return { xp: 0, traced: 0 };
+    };
+
+    if (path === "/lesson/start") {
+      const base = await readBase(body);
+      if (base.error) return json({ error: base.error, code: "invalid_proof" }, base.status, headers);
+      const lesson = await createLesson(env.SESSION_SECRET, who.username, body || {}, base);
+      if (lesson.error) return json({ error: lesson.error }, lesson.status || 400, headers);
+      return json(lesson, 200, headers);
+    }
+
+    if (path === "/lesson/finish") {
+      const base = await readBase(body);
+      if (base.error) return json({ error: base.error, code: "invalid_proof" }, base.status, headers);
+      const lesson = await finishLesson(env.SESSION_SECRET, who.username, body || {}, base);
+      if (lesson.error) {
+        return json({ error: lesson.error, code: lesson.code }, lesson.status || 400, headers);
+      }
+      return json(lesson, 200, headers);
+    }
+
     if (path === "/badges") {
       // The XP comes out of the save the worker itself sealed, never from the
       // request body, so posting a number cannot grant a badge.
@@ -156,30 +215,71 @@ export default {
       }
       if (!data) return json({ error: "could not open that save" }, 400, headers);
       const check = validateSave(data, Date.now(), true);
-      if (!check.ok) {
-        return json({ error: "save failed validation: " + check.error, code: "invalid_progress" }, 422, headers);
+      const meta = saveMeta(data);
+      if (!check.ok || !meta) {
+        return json({ error: "save failed validation: " + (check.error || "bad metadata"), code: "invalid_progress" }, 422, headers);
+      }
+      const proof = meta.proof && await readXp(env.SESSION_SECRET, meta.proof, who.username);
+      if (!proof || proof.xp !== meta.xp || proof.traced !== (meta.traced || 0)) {
+        return json({ error: "save has no valid XP proof", code: "invalid_proof" }, 422, headers);
       }
       // progress is set, never incremented, so a replay cannot inflate a badge
       const app = new RoturApp(APP, env.ROTUR_APP_SECRET);
       try {
-        await app.badges.progress(BADGE, who.username, { progress: check.xp });
+        await app.badges.progress(BADGE, who.username, { progress: proof.xp });
       } catch (e) {
         return json({ error: "Rotur rejected the badge update" }, 502, headers);
       }
-      return json({ ok: true, xp: check.xp }, 200, headers);
+      return json({ ok: true, xp: proof.xp }, 200, headers);
     }
 
     if (path === "/seal") {
-      const data = body && body.data;
+      let data = body && body.data;
       if (typeof data !== "string" || !data || data.length > MAX_SAVE) {
         return json({ error: "data must be a string under " + MAX_SAVE + " characters" }, 400, headers);
       }
-      const check = validateSave(data);
+      const check = validateSave(data, Date.now(), !!body.legacySealed);
       if (!check.ok) {
         return json({ error: "save failed validation: " + check.error, code: "invalid_progress" }, 422, headers);
       }
+      const meta = saveMeta(data);
+      if (!meta) return json({ error: "save metadata is malformed", code: "invalid_progress" }, 422, headers);
+
+      let proof = meta.proof || null;
+      const current = proof && await readXp(env.SESSION_SECRET, proof, who.username);
+      if (proof) {
+        if (!current || current.xp !== meta.xp || current.traced !== (meta.traced || 0)) {
+          return json({ error: "save XP does not match its proof", code: "invalid_proof" }, 422, headers);
+        }
+      } else {
+        // Pre-proof saves can migrate once, using the blob the worker itself
+        // sealed for them. Its XP must match, so stripping the proof cannot
+        // promote a higher total.
+        let legacyXp = null;
+        if (body.legacySealed) {
+          if (typeof body.legacySealed !== "string" || body.legacySealed.length > MAX_SEALED) {
+            return json({ error: "previous save is malformed" }, 400, headers);
+          }
+          const plain = await openAny(body.legacySealed);
+          const oldMeta = plain && saveMeta(plain);
+          const oldCheck = plain ? validateSave(plain, Date.now(), true) : null;
+          if (oldCheck && oldCheck.ok && oldMeta && oldMeta.xp === meta.xp
+            && (oldMeta.traced || 0) === (meta.traced || 0)) legacyXp = oldMeta.xp;
+        }
+        if (meta.xp !== 0 || (meta.traced || 0) !== 0) {
+          if (legacyXp === null) {
+            return json({ error: "this save has no signed XP; reconnect the previous save first", code: "needs_xp_proof" }, 422, headers);
+          }
+        }
+        proof = await signXp(env.SESSION_SECRET, who.username, meta.xp || 0, meta.traced || 0);
+        meta.proof = proof;
+        meta.traced = meta.traced || 0;
+        const cut = String(data).indexOf("#");
+        data = (cut < 0 ? String(data) : String(data).slice(0, cut)) + "#" + JSON.stringify(meta);
+      }
+
       const sealed = await sealText(data, who.username, env.PROGRESS_KEY);
-      return json({ sealed }, 200, headers);
+      return json({ sealed, proof }, 200, headers);
     }
 
     const sealed = body && body.sealed;
@@ -193,11 +293,18 @@ export default {
       } catch (e) {
         continue;   // try the previous key during a rotation, then give up
       }
-      // Saves written before the lifetime lesson count existed still open; the
-      // client migrates them and the next seal is strict.
+      // Saves written before the lifetime lesson count or XP proofs existed
+      // still open; the client migrates them and the next seal is strict.
       const check = validateSave(data, Date.now(), true);
       if (!check.ok) {
         return json({ error: "saved progress failed validation: " + check.error, code: "invalid_progress" }, 422, headers);
+      }
+      const meta = saveMeta(data);
+      if (meta && meta.proof) {
+        const proof = await readXp(env.SESSION_SECRET, meta.proof, who.username);
+        if (!proof || proof.xp !== meta.xp || proof.traced !== (meta.traced || 0)) {
+          return json({ error: "saved progress does not match its XP proof", code: "invalid_proof" }, 422, headers);
+        }
       }
       return json({ data }, 200, headers);
     }

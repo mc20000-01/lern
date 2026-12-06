@@ -1,5 +1,5 @@
-/* Client-side save, badge, rejection and stroke-order flow, against a Rotur
- * stub that runs the real worker validator. */
+/* Client flow against a Rotur stub that runs the real worker lessons, save
+ * validation, XP proofs and badges. */
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -7,115 +7,169 @@ import assert from "node:assert/strict";
 import { validateSave } from "../worker/progress.js";
 import { makeHarness } from "./harness.mjs";
 
-test("client save and learning flow", async t => {
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function settle(h, done) {
+  for (let i = 0; i < 80; i++) {
+    await wait(2);
+    await h.drain();
+    if (done()) return;
+  }
+}
+
+async function startUnit(h, id) {
+  const index = h.get(`courseUnits().findIndex(u => u.id === ${JSON.stringify(id)})`);
+  assert.ok(index >= 0, `unit ${id} is not on the path`);
+  await h.get(`startLesson(${index})`);
+  await settle(h, () => h.get("view") === "lesson" || !!h.get("startError"));
+  assert.equal(h.get("view"), "lesson", h.get("startError"));
+  assert.equal(h.get("lesson.qs.length"), 10);
+}
+
+async function answer(h, value) {
+  if (value === "trace") {
+    h.get("answerTrace(true)");
+  } else {
+    h.get(`(() => {
+      const q = cur();
+      if (q.opts) lesson.picked = q.answer;
+      else lesson.typed = (q.accept && q.accept[0]) || q.word.t;
+      check();
+    })()`);
+  }
+  await h.drain();
+}
+
+async function playCheckedLesson(h, id) {
+  await startUnit(h, id);
+  let sawTrace = false;
+  for (let i = 0; i < 10; i++) {
+    const kind = h.get("cur().kind");
+    if (kind === "trace") {
+      sawTrace = true;
+      assert.match(h.html(), /data-hanzi="/);
+      assert.ok(h.quizzes.length > 0, "trace question did not start a drawing quiz");
+    }
+    await answer(h, kind === "trace" ? "trace" : "text");
+    h.get("next()");
+    await h.drain();
+  }
+  await settle(h, () => h.get("view") === "done" && !h.get("info.pending"));
+  await h.flushTimers();
+  await settle(h, () => ["saved", "rejected", "error"].includes(h.get("saveState")));
+  return { sawTrace };
+}
+
+test("a pre-proof save migrates once with its old sealed blob", async () => {
+  const h = await makeHarness();
+  const legacy = "0-0.1#" + JSON.stringify({
+    v: 2, xp: 30, practiced: 1, streak: 0, lastDay: "", weekStart: "", weekXp: 0,
+    days: {}, lang: "ja", settingsAt: 0,
+    settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1, publish: true },
+    placed: [], order: ["ja", "zh", "ko", "js", "py", "es", "de"],
+  });
+  h.setRemote({ v: 2, sealed: "sealed." + legacy, at: Date.now() });
+  await h.signIn();
+  await h.flushTimers();
+  await settle(h, () => h.get("saveState") === "saved");
+
+  assert.equal(h.get("store.xp"), 30);
+  const saved = h.remote();
+  assert.ok(saved && typeof saved.sealed === "string");
+  const meta = JSON.parse(saved.sealed.slice(7).slice(saved.sealed.slice(7).indexOf("#") + 1));
+  assert.equal(meta.xp, 30);
+  assert.equal(typeof meta.proof, "string");
+  assert.equal(meta.traced, 0);
+});
+
+test("server-graded lessons and signed saves", async t => {
   const h = await makeHarness();
   await h.signIn();
+  h.get("store.lang = 'zh'; render();");
 
   await t.test("home shows the last seven days", () => {
     assert.match(h.html(), /Your last 7 days/);
     assert.match(h.html(), /0 XP/);
   });
 
-  await t.test("a valid save is sealed, stored and used for the badge", async () => {
-    h.get(`(() => {
-      store.lang = 'zh';
-      const unit = langs.zh.units[0];
-      prog().done[unit.id] = 2;
-      store.practiced = 2;
-      addXp(120);
-      store.lastDay = dayKey();
-      store.streak = 1;
-      lesson = null;
-      view = 'home';
-      persist();
-      render();
-    })()`);
-    await h.flushTimers();
-    await h.drain();
+  await t.test("a character lesson includes tracing and pays XP", async () => {
+    const { sawTrace } = await playCheckedLesson(h, "num1");
+    assert.equal(sawTrace, true, "no trace question was issued");
+    assert.equal(h.get("view"), "done", h.get("info.error") || "lesson did not finish");
+    assert.equal(h.get("store.xp"), 90);
+    assert.equal(h.get("store.traced"), 2);
+    assert.equal(h.get("store.practiced"), 1);
+    assert.ok(h.get("store.proof"), "no XP proof was stored");
+    assert.match(h.html(), /\+90 XP/);
 
     const saved = h.remote();
-    assert.ok(saved && typeof saved.sealed === "string", "no sealed save stored");
-    assert.ok(saved.sealed.startsWith("sealed."));
+    assert.ok(saved && typeof saved.sealed === "string", `${h.get("saveState")} / ${h.get("saveError")}`);
     assert.equal(validateSave(saved.sealed.slice(7)).ok, true);
+  });
 
+  await t.test("the next lesson reaches a badge and keeps XP proofed", async () => {
+    await playCheckedLesson(h, "num1");
+    assert.equal(h.get("store.xp"), 180);
+    assert.equal(h.get("store.traced"), 4);
     assert.equal(h.badgePosts.length, 1, "badge was not requested");
-    assert.equal(h.badgePosts[0].sealed, saved.sealed);
-    assert.equal("xp" in h.badgePosts[0], false, "badge request still posts raw XP");
+    assert.equal(h.badgePosts[0].sealed, h.remote().sealed);
+    assert.equal("xp" in h.badgePosts[0], false);
+  });
 
+  await t.test("home shows today and the profile card carries traced", () => {
+    h.get("view = 'home'; lesson = null; render();");
     assert.match(h.html(), /Your last 7 days/);
-    assert.match(h.html(), /aria-label="\d{4}-\d{2}-\d{2}: 120 XP"/);
+    assert.match(h.html(), /aria-label="\d{4}-\d{2}-\d{2}: 180 XP"/);
     assert.match(h.html(), /week-col today/);
+    const activity = h.get("activityPayload()");
+    assert.equal(activity.lern.xp, 180);
+    assert.equal(activity.lern.traced, 4);
+    assert.match(activity.status, /4 traced/);
   });
 
-  await t.test("a mid-lesson save passes validation", () => {
-    h.get(`(() => {
-      store.lang = 'zh';
-      const unit = langs.zh.units.find(u => u.words.some(w => w.hint));
-      const ui = langs.zh.units.indexOf(unit);
-      const w = unit.words.find(w => w.hint);
-      newLesson('lesson', [makeQuestion('tr2en', w, unit.words)], ui);
-    })()`);
-    const result = validateSave(h.get("serializeSave()"));
-    assert.equal(result.ok, true, result.error);
+  await t.test("a mid-lesson save carries its ticket and answers", async () => {
+    await startUnit(h, "num1");
+    await answer(h, "text");
+    const raw = h.get("serializeSave()");
+    const checked = validateSave(raw);
+    assert.equal(checked.ok, true, checked.error);
+    const meta = JSON.parse(raw.slice(raw.indexOf("#") + 1));
+    assert.equal(typeof meta.lesson.t, "string");
+    assert.ok(Array.isArray(meta.lesson.a));
   });
 
-  await t.test("the hint plays a stroke-order animation", async () => {
-    h.get("lesson.hint = true; render();");
-    await h.drain();
-    await h.flushTimers();
-    assert.equal(h.strokes.length, 1, "HanziWriter.create was not called");
-    assert.equal(h.strokes[0].char, h.get("cur().word.t"));
-    assert.deepEqual(h.animations, [h.strokes[0].char]);
-  });
-
-  await t.test("trace mode starts a stroke quiz", async () => {
-    h.click("trace");
-    await h.drain();
-    await h.flushTimers();
-    assert.equal(h.get("lesson.trace"), true);
-    assert.equal(h.quizzes.length, 1, "writer.quiz was not called");
-    assert.equal(h.quizzes[0].char, h.get("cur().word.t"));
-
-    h.quizzes[0].options.onComplete({ totalMistakes: 0 });
-    assert.equal(h.get("lesson.traceDone"), true);
-
-    h.click("hint");
-    await h.drain();
-    assert.equal(h.get("lesson.trace"), false, "watch again left tracing on");
-  });
-
-  await t.test("a tampered save is blocked without a plaintext fallback", async () => {
+  await t.test("editing XP in the save is refused", async () => {
     const before = JSON.stringify(h.remote());
     const badges = h.badgePosts.length;
     h.get("store.xp = 900000;");
     await h.get("pushCloud()");
     await h.drain();
-
     assert.equal(JSON.stringify(h.remote()), before, "account storage was overwritten");
     assert.equal(h.get("saveState"), "rejected");
     h.get("view = 'home'; lesson = null; render();");
     assert.match(h.html(), /Save blocked/);
-    assert.equal(h.badgePosts.length, badges, "a blocked save still claimed a badge");
+    assert.equal(h.badgePosts.length, badges);
   });
 
-  await t.test("a rejected stored save is not loaded and is replaced", async () => {
-    const tampered = h.get("serializeSave()");
+  await t.test("a tampered stored save is not loaded and is replaced", async () => {
+    h.get("store.xp = 180; saveState = 'idle';");
+    const tampered = h.get("serializeSave()").replace(/"xp":180/, '"xp":9999990');
     h.setRemote({ v: 2, sealed: "sealed." + tampered, at: Date.now() });
-    h.get("store.xp = 120; saveState = 'idle';");
-
     await h.get("hydrate()");
     await h.drain();
-    assert.equal(h.get("store.xp"), 120, "tampered XP was merged");
-    assert.equal(h.get("saveState"), "rejected");
+    assert.equal(h.get("store.xp"), 180, "tampered XP was merged");
+    assert.notEqual(h.get("saveState"), "saved");
 
     await h.flushTimers();
+    await settle(h, () => h.get("saveState") === "saved");
     const saved = h.remote();
     assert.ok(saved && typeof saved.sealed === "string");
-    assert.notEqual(saved.sealed, "sealed." + tampered);
-    assert.equal(validateSave(saved.sealed.slice(7)).ok, true);
+    const checked = validateSave(saved.sealed.slice(7));
+    assert.equal(checked.ok, true, checked.error);
   });
 
   await t.test("a worker 422 never falls back to plaintext", async () => {
+    await h.drain();
     h.rejectAll();
     const before = JSON.stringify(h.remote());
     await h.get("pushCloud()");
