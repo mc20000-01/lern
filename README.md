@@ -30,9 +30,10 @@ the script units: eight kanji units, six hanzi units, six hanja units.
 Hanzi and hanja words also carry a `hint`: stroke count plus radical or components, for example
 `4 strokes · 日 + 月`. A "Show stroke order" button in the lesson animates the character stroke
 by stroke instead, using [Hanzi Writer](https://hanziwriter.org) and its Make Me a Hanzi data
-from jsDelivr; the radical note stays below it as a caption. The library loads lazily on the
-first hint, and if it cannot load the lesson falls back to the note. Units without a hint show
-no button. Hints are assigned from `CJK_HINTS` in `js/data.js` by character, so the same
+from jsDelivr; the radical note stays below it as a caption. "Trace it" switches to Hanzi
+Writer's drawing quiz: the player draws each stroke in order, with a hint after two misses and
+a mistake/total message on completion. The library loads lazily on the first hint, and if it
+cannot load the lesson falls back to the note. Units without a hint show no button. Hints are assigned from `CJK_HINTS` in `js/data.js` by character, so the same
 character has the same note in both courses.
 
 Units unlock in order. A "Mixed review" unit is generated at the top of each path from words in
@@ -165,8 +166,10 @@ daily history. Friends appear only while lern is open in their browser.
 The home screen shows the player's own last seven days (UTC) as one bar per day with the day's
 XP, plus the seven-day total, from the same `days` history.
 
-Badges are different: Rotur only lets a server grant them. `worker/` does that from XP. See
-`worker/README.md`. Without the worker URL set, lern skips badge syncing.
+Badges are different: Rotur only lets a server grant them. `worker/` reads XP out of the sealed
+save it just checked, so the badge request carries no number a client could choose. See
+`worker/README.md`. Without sealing configured, saves are plaintext and badge syncing is
+skipped.
 
 ## Configuration
 
@@ -198,3 +201,14 @@ lern.sdisk.us.  CNAME  mc20000-01.github.io.
 ```
 
 Then enable "Enforce HTTPS" in the repository Pages settings once the certificate is issued.
+
+## Tests
+
+```sh
+cd worker
+npm test
+```
+
+Uses Node's built-in test runner (no dependencies): the worker save validator and course shape,
+plus the page's save/rejection/badge/stroke flows in a small DOM harness. Run
+`node worker/sync-courses.mjs` after changing units so the validator and data stay in sync.

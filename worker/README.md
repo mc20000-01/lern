@@ -98,12 +98,14 @@ are compact but unencrypted (the header says `Unencrypted`) and badges are skipp
 
 ## What it does
 
-`POST /badges` with `{ "xp": 1234 }` and a signed-in Rotur caller:
+`POST /badges` with `{ "sealed": "<iv>.<ciphertext>" }` and a signed-in Rotur caller:
 
 1. `roturSession.fromRequest` checks the SDK's proof header with Rotur, so the username
    comes from Rotur, never from the request body.
-2. The XP value is validated (`0 <= xp <= 10000000`).
-3. `RoturApp.badges.progress("xp", username, { progress: xp })` sets, never increments,
+2. The worker opens the sealed save (trying `PROGRESS_KEY` and then `PROGRESS_KEY_OLD`) and
+   runs the same validator as `/open`.
+3. XP comes out of that save; the request body has no XP field to trust.
+4. `RoturApp.badges.progress("xp", username, { progress: xp })` sets, never increments,
    so replaying a request cannot inflate a badge. Only that app's users can receive it.
 
 `POST /seal` and `POST /open` run `validateSave` from `progress.js` on the plaintext:
@@ -126,9 +128,24 @@ requests get `422` and nothing is stored.
 
 It cannot prove the answers were really given, because the browser still reports the lesson
 counts. Someone who signs in and writes a fully consistent save for lessons they never played
-will pass. Real prevention means moving lesson issuing and grading into the worker (questions,
-answers and XP all server-side), which also removes offline play; that is the next step if the
-XP leaderboard ever needs to be cheat-proof.
+will pass, and badges inherit that limit: they read XP from a checked save rather than from the
+request, but a fabricated save that passes is still (mis)counted. Real prevention means moving
+lesson issuing and grading into the worker (questions, answers and XP all server-side), which
+also removes offline play; that is the next step if the XP leaderboard ever needs to be
+cheat-proof.
 
 `GET /v3/apps/:app/badges` lists the definitions; profiles show the badge as
 `<app slug>:xp`.
+
+## Tests
+
+```sh
+cd worker
+npm test
+```
+
+`tests/progress.test.mjs` covers the validator and checks that `courses.js` still matches
+`js/data.js`. `tests/client.test.mjs` drives the page in a small DOM harness against the real
+validator: a valid save is sealed and used for the badge, a tampered save is blocked without a
+plaintext fallback, a rejected stored save is not merged, and the stroke hint and trace quiz
+mount. Node's built-in test runner is used, so there is nothing to install.

@@ -40,6 +40,8 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
 .week-bar.off { background: var(--sand-elevated); }
 .week-val { font-size: 10px; line-height: 1; color: var(--sand-text-secondary); }
 .week-day { font-size: 11px; line-height: 1; color: var(--sand-text-secondary); }
+.week-col.today .week-val, .week-col.today .week-day { color: var(--sand-text-primary); font-weight: 600; }
+.week-col.today .week-bar { outline: 1px solid var(--theme-primary); outline-offset: 1px; }
 
 .strokes-card { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .strokes {
@@ -51,6 +53,8 @@ svg.lucide { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
   background-size: 100% 50%, 50% 100%;
 }
 .strokes svg { display: block; }
+.strokes--trace { touch-action: none; cursor: crosshair; }
+.strokes-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
 .bar { height: 10px; background: var(--sand-elevated); border-radius: 999px; overflow: hidden; flex: 1; }
 .bar > div { height: 100%; background: var(--theme-primary); transition: width .3s; }

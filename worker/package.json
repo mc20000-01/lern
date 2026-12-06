@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "node --test ../tests/progress.test.mjs ../tests/client.test.mjs"
   },
   "dependencies": {
     "rotur-sdk": "^3.14.1"

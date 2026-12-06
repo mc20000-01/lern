@@ -286,7 +286,7 @@ async function pushCloud() {
     await rotur.storage.set(BAG, CLOUD_KEY, value);
     saveState = encrypted ? 'saved' : 'plain';
     pushActivity();   // the card's XP and streak follow the save
-    syncBadges();
+    if (encrypted) syncBadges(value.sealed);   // plaintext saves cannot claim a badge
   } catch (e) {
     saveState = 'error';
   }
@@ -441,21 +441,22 @@ function presenceText() {
 }
 
 /* Badges are granted by the serverless function in worker/, which is the only
-   place the app secret exists. Without that URL this does nothing. */
+   place the app secret exists. It reads the XP out of the sealed save, so a
+   badge is only claimed for progress the worker has already checked. */
 let badgeSyncedXp = -1;
 
-async function syncBadges() {
-  if (!BADGE_API || !rotur || !user) return;
+async function syncBadges(sealed) {
+  if (!BADGE_API || !sealed || !rotur || !user) return;
   if (typeof rotur.fetch !== 'function') return;
   if (store.xp < 100 || badgeSyncedXp === store.xp) return;
   const xp = store.xp;
   try {
-    await rotur.fetch(BADGE_API, {
+    const res = await rotur.fetch(BADGE_API, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ xp })
+      body: JSON.stringify({ sealed })
     });
-    badgeSyncedXp = xp;
+    if (!res || res.ok !== false) badgeSyncedXp = xp;   // retry on a rejected response
   } catch (e) {
     // badges are a bonus: a failure never affects lessons or saves
   }
@@ -770,7 +771,8 @@ function buildPlacement() {
 function newLesson(mode, qs, unitIndex) {
   lesson = {
     mode, qs, unitIndex, i: 0, picked: null, typed: '', checked: false, correct: false,
-    right: 0, wrong: 0, hearts: maxHearts, requeued: 0, spoken: -1, results: {}, hint: false
+    right: 0, wrong: 0, hearts: maxHearts, requeued: 0, spoken: -1, results: {}, hint: false,
+    trace: false, traceDone: false
   };
   view = 'lesson';
   render();
@@ -947,6 +949,8 @@ function next() {
   lesson.typed = '';
   lesson.checked = false;
   lesson.hint = false;
+  lesson.trace = false;
+  lesson.traceDone = false;
   if (lesson.i >= lesson.qs.length) {
     if (lesson.mode === 'placement') finishPlacement(); else finishLesson();
     return;
@@ -1049,15 +1053,16 @@ function renderHome() {
   const days = last7();
   const dayMax = Math.max(1, ...days.map(d => d.xp));
   const dayTotal = days.reduce((n, d) => n + d.xp, 0);
+  const todayKey = dayKey();
   const weekCard = `<div class="sand-card week">
     <div class="row">
       <p class="grow">Your last 7 days</p>
       <p class="muted">${dayTotal} XP</p>
     </div>
-    <div class="week-bars">${days.map(d => `<div class="week-col" title="${d.key}: ${d.xp} XP">
-      <span class="week-val">${d.xp || ''}</span>
-      <span class="week-bar ${d.xp ? '' : 'off'}" style="height:${Math.max(3, Math.round((d.xp / dayMax) * 44))}px"></span>
-      <span class="week-day">${d.label}</span>
+    <div class="week-bars">${days.map(d => `<div class="week-col ${d.key === todayKey ? 'today' : ''}" role="img" aria-label="${d.key}: ${d.xp} XP" title="${d.key}: ${d.xp} XP">
+      <span class="week-val" aria-hidden="true">${d.xp || ''}</span>
+      <span class="week-bar ${d.xp ? '' : 'off'}" aria-hidden="true" style="height:${Math.max(3, Math.round((d.xp / dayMax) * 44))}px"></span>
+      <span class="week-day" aria-hidden="true">${d.label}</span>
     </div>`).join('')}</div>
   </div>`;
   const placement = p.placed
@@ -1141,6 +1146,11 @@ let strokeSeq = 0;
 
 function canAnimate(w) { return !!w.hint && HANZI.test(w.t); }
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function loadStrokes() {
   if (typeof window !== 'undefined' && window.HanziWriter) return Promise.resolve(window.HanziWriter);
   if (strokeLoad) return strokeLoad;
@@ -1171,6 +1181,7 @@ async function mountStrokes() {
     return;
   }
   if (seq !== strokeSeq) return;
+  const tracing = !!lesson.trace && boxes.length === 1;
   boxes.forEach((box, n) => {
     const char = box.getAttribute('data-hanzi');
     if (!char) return;
@@ -1179,13 +1190,44 @@ async function mountStrokes() {
       const writer = lib.create(box, char, {
         width: 132, height: 132, padding: 8, showOutline: true,
         strokeColor: '#efbcd5', radicalColor: '#9ad0c2',
-        strokeAnimationSpeed: 0.9, delayBetweenStrokes: 130
+        strokeAnimationSpeed: 0.9, delayBetweenStrokes: 130,
+        drawingWidth: 5, drawingColor: '#efbcd5', drawingFadeDuration: 400
       });
-      setTimeout(() => writer.animateCharacter(), n * 400);
+      if (tracing && typeof writer.quiz === 'function') {
+        traceCharacter(writer);
+      } else if (prefersReducedMotion() && typeof writer.showCharacter === 'function') {
+        writer.showCharacter();
+      } else {
+        setTimeout(() => writer.animateCharacter(), n * 400);
+      }
     } catch (e) {
       box.innerHTML = '<p class="muted center">Stroke order is unavailable for this character.</p>';
     }
   });
+}
+
+/* Hands the character over to Hanzi Writer's quiz: draw each stroke in order,
+   it checks where the stroke starts and ends. */
+function traceCharacter(writer) {
+  const status = document.getElementById('trace-status');
+  const say = msg => { if (status) status.textContent = msg; };
+  try {
+    writer.quiz({
+      leniency: 1.2,
+      showHintAfterMisses: 2,
+      highlightOnComplete: true,
+      onMistake: () => say('Not quite - that stroke starts somewhere else. Try again.'),
+      onComplete: summary => {
+        const misses = summary && Number(summary.totalMistakes) || 0;
+        say(misses
+          ? `Traced with ${misses} slip${misses === 1 ? '' : 's'}. Trace it again to polish it.`
+          : 'Every stroke in the right order. Nice.');
+        if (lesson) lesson.traceDone = true;
+      }
+    });
+  } catch (e) {
+    say('Tracing is unavailable for this character; watch the animation instead.');
+  }
 }
 
 function renderLesson() {
@@ -1236,9 +1278,15 @@ function renderLesson() {
     <div class="sand-card">${head}</div>
     ${w.hint ? (lesson.hint
       ? `<div class="sand-card strokes-card">
-          ${canAnimate(w) ? `<div class="strokes" data-hanzi="${esc(w.t)}"><p class="muted center">Loading stroke order...</p></div>` : ''}
+          ${canAnimate(w) ? `<div class="strokes ${lesson.trace ? 'strokes--trace' : ''}" data-hanzi="${esc(w.t)}" role="img" aria-label="${lesson.trace ? 'Trace' : 'Stroke order for'} ${esc(w.t)}"><p class="muted center">Loading stroke order...</p></div>` : ''}
           <p class="muted center">${esc(w.hint)}</p>
-          ${canAnimate(w) ? `<button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('rotate-ccw')} Play again</button>` : ''}
+          ${canAnimate(w) ? (lesson.trace
+            ? `<p class="muted center" id="trace-status">Draw each stroke in order, starting where it begins.</p>
+               <button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('play')} Watch again</button>`
+            : `<div class="strokes-actions">
+                 <button class="sand-btn sand-btn--primary sand-btn--sm" data-act="trace">${icon('pencil')} Trace it</button>
+                 <button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('rotate-ccw')} Play again</button>
+               </div>`) : ''}
         </div>`
       : `<button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="hint">${icon('pen-tool')} ${canAnimate(w) ? 'Show stroke order' : 'Show hint'}</button>`) : ''}
     ${body}
@@ -1559,7 +1607,8 @@ document.getElementById('app').addEventListener('click', e => {
   else if (act === 'signout') doSignOut();
   else if (act === 'sync') { saveState = 'saving'; render(); pushCloud(); }
   else if (act === 'friends') openFriends();
-  else if (act === 'hint') { lesson.hint = true; render(); }
+  else if (act === 'hint') { lesson.hint = true; lesson.trace = false; render(); }
+  else if (act === 'trace') { lesson.hint = true; lesson.trace = true; render(); }
   else if (act === 'retry') location.reload();
   else if (act === 'start') startLesson(Number(v));
   else if (act === 'placement') startPlacement();

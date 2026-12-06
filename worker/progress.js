@@ -22,7 +22,7 @@
 
 import { COURSE_ORDER, UNIT_COUNTS } from "./courses.js";
 
-export const MAX_XP = 10_000_000;          // same ceiling as /badges
+export const MAX_XP = 10_000_000;          // a lifetime total no real player reaches
 const MAX_UNIT_DONE = 999;                 // plenty for any real practice history
 const MAX_STREAK = 36_500;                 // a century of daily practice
 const MAX_LESSON_XP = 100;                 // 10 questions, 10 XP each
@@ -213,7 +213,6 @@ export function validateSave(raw, now = Date.now(), legacy = false) {
   const { order, meta } = checked;
 
   const done = new Set();
-  let completions = 0;
   if (progressPart) {
     for (const token of progressPart.split("|")) {
       const m = TOKEN.exec(token);
@@ -229,13 +228,8 @@ export function validateSave(raw, now = Date.now(), legacy = false) {
       done.add(id);
       const count = Number(m[3]);
       if (count < 1 || count > MAX_UNIT_DONE) return fail("completion count is out of range");
-      completions += count;
     }
   }
 
-  // `completions` is still parsed, which rejects unknown units and duplicate
-  // entries; the XP ceiling itself comes from the lifetime lesson count.
-  void completions;
-
-  return { ok: true };
+  return { ok: true, xp: meta.xp };
 }
