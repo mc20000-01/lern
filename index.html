@@ -13,6 +13,10 @@
 <div class="wrap" id="app"></div>
 
 <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<!-- Endpoints from worker/ (see worker/README.md). Empty disables badge syncing
+     and leaves saves compact but unencrypted. -->
+<script>window.LERN_BADGE_API = "";</script>
+<script>window.LERN_SAVE_API = "";</script>
 <!-- Pinned rotur-sdk build; it is the IIFE bundle and exposes window.Rotur. -->
 <script src="https://unpkg.com/rotur-sdk@3.14.1"></script>
 <script src="js/data.js"></script>

@@ -13,7 +13,7 @@ const mkc = (id, title, desc, pairs) => mk(id, title, desc, pairs.map(([t, en]) 
 
 const langs = {
   ja: {
-    name: '日本語', label: 'Japanese', voice: 'ja-JP', sample: 'こんにちは',
+    name: '日本語', label: 'Japanese', voice: 'ja-JP', sample: 'こんにちは', roman: true,
     units: [
       mk('hira1', 'Hiragana: vowels', 'a i u e o', [
         ['あ', 'a', 'a'], ['い', 'i', 'i'], ['う', 'u', 'u'], ['え', 'e', 'e'], ['お', 'o', 'o']
@@ -205,6 +205,199 @@ const langs = {
         ['あめ', 'ame', 'rain'], ['ゆき', 'yuki', 'snow'], ['かぜ', 'kaze', 'wind'],
         ['あつい', 'atsui', 'hot'], ['さむい', 'samui', 'cold'],
         ['はる', 'haru', 'spring'], ['なつ', 'natsu', 'summer'], ['あき', 'aki', 'autumn'], ['ふゆ', 'fuyu', 'winter']
+      ])
+    ]
+  },
+
+  zh: {
+    name: '中文', label: 'Chinese', voice: 'zh-CN', sample: '你好', roman: true,
+    units: [
+      mk('num1', 'Numbers: 1 to 10', '一 二 三 and counting', [
+        ['一', 'yī', 'one'], ['二', 'èr', 'two'], ['三', 'sān', 'three'], ['四', 'sì', 'four'],
+        ['五', 'wǔ', 'five'], ['六', 'liù', 'six'], ['七', 'qī', 'seven'], ['八', 'bā', 'eight'],
+        ['九', 'jiǔ', 'nine'], ['十', 'shí', 'ten']
+      ]),
+      mk('greet', 'Greetings', 'Say hello and goodbye', [
+        ['你好', 'nǐ hǎo', 'hello'], ['早上好', 'zǎo shang hǎo', 'good morning'],
+        ['晚上好', 'wǎn shang hǎo', 'good evening'], ['晚安', 'wǎn ān', 'good night'],
+        ['谢谢', 'xiè xie', 'thank you'], ['再见', 'zài jiàn', 'goodbye'],
+        ['是', 'shì', 'yes or to be'], ['不', 'bù', 'no or not'],
+        ['对不起', 'duì bu qǐ', 'sorry'], ['请', 'qǐng', 'please']
+      ]),
+      mk('basic', 'People and things', 'Everyday nouns', [
+        ['我', 'wǒ', 'I'], ['你', 'nǐ', 'you'], ['他', 'tā', 'he'], ['她', 'tā', 'she'],
+        ['我们', 'wǒ men', 'we'], ['名字', 'míng zi', 'name'], ['朋友', 'péng you', 'friend'],
+        ['人', 'rén', 'person']
+      ]),
+      mk('food', 'Food and drink', 'Eat and drink', [
+        ['水', 'shuǐ', 'water'], ['茶', 'chá', 'tea'], ['米饭', 'mǐ fàn', 'rice'],
+        ['面包', 'miàn bāo', 'bread'], ['鱼', 'yú', 'fish'], ['肉', 'ròu', 'meat'],
+        ['鸡蛋', 'jī dàn', 'egg'], ['苹果', 'píng guǒ', 'apple'],
+        ['咖啡', 'kā fēi', 'coffee'], ['啤酒', 'pí jiǔ', 'beer']
+      ]),
+      mk('family', 'Family', 'Relatives', [
+        ['妈妈', 'mā ma', 'mother'], ['爸爸', 'bà ba', 'father'],
+        ['哥哥', 'gē ge', 'older brother'], ['姐姐', 'jiě jie', 'older sister'],
+        ['弟弟', 'dì di', 'younger brother'], ['妹妹', 'mèi mei', 'younger sister'],
+        ['孩子', 'hái zi', 'child'], ['家', 'jiā', 'home']
+      ]),
+      mk('color', 'Colors', 'Red, blue and more', [
+        ['红色', 'hóng sè', 'red'], ['蓝色', 'lán sè', 'blue'], ['绿色', 'lǜ sè', 'green'],
+        ['黄色', 'huáng sè', 'yellow'], ['黑色', 'hēi sè', 'black'], ['白色', 'bái sè', 'white']
+      ]),
+      mk('time', 'Time and days', 'When things happen', [
+        ['现在', 'xiàn zài', 'now'], ['今天', 'jīn tiān', 'today'], ['明天', 'míng tiān', 'tomorrow'],
+        ['昨天', 'zuó tiān', 'yesterday'], ['早上', 'zǎo shang', 'morning'],
+        ['晚上', 'wǎn shang', 'evening'], ['星期一', 'xīng qī yī', 'Monday'],
+        ['星期天', 'xīng qī tiān', 'Sunday'], ['年', 'nián', 'year'], ['月', 'yuè', 'month']
+      ]),
+      mk('verbs', 'Common verbs', 'Actions', [
+        ['吃', 'chī', 'to eat'], ['喝', 'hē', 'to drink'], ['去', 'qù', 'to go'], ['来', 'lái', 'to come'],
+        ['看', 'kàn', 'to look'], ['听', 'tīng', 'to listen'], ['说', 'shuō', 'to speak'],
+        ['读', 'dú', 'to read'], ['写', 'xiě', 'to write'], ['睡觉', 'shuì jiào', 'to sleep']
+      ]),
+      mk('adj', 'Adjectives', 'Describe things', [
+        ['大', 'dà', 'big'], ['小', 'xiǎo', 'small'], ['新', 'xīn', 'new'], ['旧', 'jiù', 'old'],
+        ['贵', 'guì', 'expensive'], ['便宜', 'pián yi', 'cheap'], ['好吃', 'hǎo chī', 'tasty'],
+        ['难', 'nán', 'difficult'], ['容易', 'róng yì', 'easy']
+      ]),
+      mk('num2', 'Numbers: bigger', 'Hundreds and more', [
+        ['百', 'bǎi', 'hundred'], ['千', 'qiān', 'thousand'], ['万', 'wàn', 'ten thousand'],
+        ['零', 'líng', 'zero'], ['半', 'bàn', 'half'], ['两', 'liǎng', 'two of something'],
+        ['第一', 'dì yī', 'first'], ['亿', 'yì', 'hundred million']
+      ]),
+      mk('place', 'Places and travel', 'Around town', [
+        ['商店', 'shāng diàn', 'shop'], ['车站', 'chē zhàn', 'station'],
+        ['机场', 'jī chǎng', 'airport'], ['医院', 'yī yuàn', 'hospital'],
+        ['公园', 'gōng yuán', 'park'], ['饭店', 'fàn diàn', 'restaurant'],
+        ['酒店', 'jiǔ diàn', 'hotel'], ['路', 'lù', 'road']
+      ]),
+      mk('qwords', 'Question words', 'Ask about anything', [
+        ['什么', 'shén me', 'what'], ['谁', 'shéi', 'who'], ['哪里', 'nǎ lǐ', 'where'],
+        ['什么时候', 'shén me shí hou', 'when'], ['为什么', 'wèi shén me', 'why'],
+        ['怎么', 'zěn me', 'how'], ['多少', 'duō shao', 'how much'], ['哪个', 'nǎ ge', 'which']
+      ]),
+      mk('phrase', 'Useful phrases', 'Ready-made sentences', [
+        ['不客气', 'bú kè qì', 'you are welcome'], ['没关系', 'méi guān xi', 'never mind'],
+        ['我不懂', 'wǒ bù dǒng', 'I do not understand'],
+        ['多少钱', 'duō shao qián', 'how much is it'],
+        ['洗手间在哪里', 'xǐ shǒu jiān zài nǎ lǐ', 'where is the toilet'],
+        ['我会说中文', 'wǒ huì shuō zhōng wén', 'I can speak Chinese']
+      ]),
+      mk('body', 'Body and health', 'At the doctor', [
+        ['头', 'tóu', 'head'], ['眼睛', 'yǎn jing', 'eye'], ['耳朵', 'ěr duo', 'ear'],
+        ['嘴', 'zuǐ', 'mouth'], ['手', 'shǒu', 'hand'], ['脚', 'jiǎo', 'foot'],
+        ['肚子', 'dù zi', 'stomach'], ['药', 'yào', 'medicine']
+      ]),
+      mk('weather', 'Weather and seasons', 'Talking about the sky', [
+        ['天气', 'tiān qì', 'weather'], ['晴', 'qíng', 'sunny'], ['阴', 'yīn', 'cloudy'],
+        ['雨', 'yǔ', 'rain'], ['雪', 'xuě', 'snow'], ['风', 'fēng', 'wind'],
+        ['热', 'rè', 'hot'], ['冷', 'lěng', 'cold'],
+        ['夏天', 'xià tiān', 'summer'], ['冬天', 'dōng tiān', 'winter']
+      ]),
+      mk('animal', 'Animals', 'Creatures', [
+        ['猫', 'māo', 'cat'], ['狗', 'gǒu', 'dog'], ['鸟', 'niǎo', 'bird'], ['马', 'mǎ', 'horse'],
+        ['猪', 'zhū', 'pig'], ['牛', 'niú', 'cow'], ['羊', 'yáng', 'sheep']
+      ]),
+      mk('transport', 'Getting around', 'How people travel', [
+        ['火车', 'huǒ chē', 'train'], ['飞机', 'fēi jī', 'plane'], ['汽车', 'qì chē', 'car'],
+        ['自行车', 'zì xíng chē', 'bicycle'], ['出租车', 'chū zū chē', 'taxi'], ['地铁', 'dì tiě', 'metro']
+      ])
+    ]
+  },
+
+  ko: {
+    name: '한국어', label: 'Korean', voice: 'ko-KR', sample: '안녕하세요', roman: true,
+    units: [
+      mk('hangul1', 'Hangul: consonants', 'ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ ㅇ', [
+        ['ㄱ', 'g', 'g or k'], ['ㄴ', 'n', 'n'], ['ㄷ', 'd', 'd or t'], ['ㄹ', 'r', 'r or l'],
+        ['ㅁ', 'm', 'm'], ['ㅂ', 'b', 'b or p'], ['ㅅ', 's', 's'], ['ㅇ', 'ng', 'silent or ng'],
+        ['ㅈ', 'j', 'j'], ['ㅊ', 'ch', 'ch'], ['ㅋ', 'k', 'k'], ['ㅌ', 't', 't'],
+        ['ㅍ', 'p', 'p'], ['ㅎ', 'h', 'h']
+      ]),
+      mk('hangul2', 'Hangul: vowels', 'ㅏ ㅑ ㅓ ㅕ ㅗ ㅛ', [
+        ['ㅏ', 'a', 'a'], ['ㅑ', 'ya', 'ya'], ['ㅓ', 'eo', 'eo'], ['ㅕ', 'yeo', 'yeo'],
+        ['ㅗ', 'o', 'o'], ['ㅛ', 'yo', 'yo'], ['ㅜ', 'u', 'u'], ['ㅠ', 'yu', 'yu'],
+        ['ㅡ', 'eu', 'eu'], ['ㅣ', 'i', 'i']
+      ]),
+      mk('hangul3', 'Hangul: syllables', '가 나 다 라 마 바', [
+        ['가', 'ga', 'ga'], ['나', 'na', 'na'], ['다', 'da', 'da'], ['라', 'ra', 'ra'],
+        ['마', 'ma', 'ma'], ['바', 'ba', 'ba'], ['사', 'sa', 'sa'], ['아', 'a', 'a'],
+        ['자', 'ja', 'ja'], ['하', 'ha', 'ha']
+      ]),
+      mk('greet', 'Greetings', 'Say hello and goodbye', [
+        ['안녕하세요', 'annyeonghaseyo', 'hello'], ['좋은 아침', 'joeun achim', 'good morning'],
+        ['안녕히 가세요', 'annyeonghi gaseyo', 'goodbye'], ['감사합니다', 'gamsahamnida', 'thank you'],
+        ['고마워', 'gomawo', 'thanks'], ['네', 'ne', 'yes'], ['아니요', 'aniyo', 'no'],
+        ['죄송합니다', 'joesonghamnida', 'sorry'], ['괜찮아요', 'gwaenchanayo', 'it is okay']
+      ]),
+      mk('num1', 'Numbers: native', '하나 둘 셋 and counting', [
+        ['하나', 'hana', 'one'], ['둘', 'dul', 'two'], ['셋', 'set', 'three'], ['넷', 'net', 'four'],
+        ['다섯', 'daseot', 'five'], ['여섯', 'yeoseot', 'six'], ['일곱', 'ilgop', 'seven'],
+        ['여덟', 'yeodeol', 'eight'], ['아홉', 'ahop', 'nine'], ['열', 'yeol', 'ten']
+      ]),
+      mk('num2', 'Numbers: Sino', '일 이 삼 for dates and money', [
+        ['일', 'il', 'one'], ['이', 'i', 'two'], ['삼', 'sam', 'three'], ['사', 'sa', 'four'],
+        ['오', 'o', 'five'], ['육', 'yuk', 'six'], ['칠', 'chil', 'seven'], ['팔', 'pal', 'eight'],
+        ['구', 'gu', 'nine'], ['십', 'sip', 'ten']
+      ]),
+      mk('food', 'Food and drink', 'Eat and drink', [
+        ['물', 'mul', 'water'], ['차', 'cha', 'tea'], ['밥', 'bap', 'rice'], ['빵', 'ppang', 'bread'],
+        ['생선', 'saengseon', 'fish'], ['고기', 'gogi', 'meat'], ['달걀', 'dalgyal', 'egg'],
+        ['사과', 'sagwa', 'apple'], ['커피', 'keopi', 'coffee'], ['김치', 'kimchi', 'kimchi']
+      ]),
+      mk('family', 'Family', 'Relatives', [
+        ['가족', 'gajok', 'family'], ['엄마', 'eomma', 'mother'], ['아빠', 'appa', 'father'],
+        ['형', 'hyeong', 'older brother'], ['누나', 'nuna', 'older sister'],
+        ['동생', 'dongsaeng', 'younger sibling'], ['아이', 'ai', 'child'], ['집', 'jip', 'house']
+      ]),
+      mk('time', 'Time and days', 'When things happen', [
+        ['지금', 'jigeum', 'now'], ['오늘', 'oneul', 'today'], ['내일', 'naeil', 'tomorrow'],
+        ['어제', 'eoje', 'yesterday'], ['아침', 'achim', 'morning'], ['저녁', 'jeonyeok', 'evening'],
+        ['월요일', 'woryoil', 'Monday'], ['일요일', 'iryoil', 'Sunday']
+      ]),
+      mk('verbs', 'Common verbs', 'Actions in the dictionary form', [
+        ['먹다', 'meokda', 'to eat'], ['마시다', 'masida', 'to drink'], ['가다', 'gada', 'to go'],
+        ['오다', 'oda', 'to come'], ['보다', 'boda', 'to see'], ['듣다', 'deutda', 'to listen'],
+        ['말하다', 'malhada', 'to speak'], ['읽다', 'ikda', 'to read'], ['쓰다', 'sseuda', 'to write'],
+        ['자다', 'jada', 'to sleep']
+      ]),
+      mk('adj', 'Adjectives', 'Describe things', [
+        ['크다', 'keuda', 'big'], ['작다', 'jakda', 'small'], ['새롭다', 'saeropda', 'new'],
+        ['비싸다', 'bissada', 'expensive'], ['싸다', 'ssada', 'cheap'], ['맛있다', 'masitda', 'tasty'],
+        ['어렵다', 'eoryeopda', 'difficult'], ['쉽다', 'swipda', 'easy']
+      ]),
+      mk('color', 'Colors', 'Red, blue and more', [
+        ['빨간색', 'ppalgansaek', 'red'], ['파란색', 'paransaek', 'blue'],
+        ['초록색', 'choroksaek', 'green'], ['노란색', 'noransaek', 'yellow'],
+        ['검은색', 'geomeunsaek', 'black'], ['흰색', 'huinsaek', 'white']
+      ]),
+      mk('place', 'Places and travel', 'Around town', [
+        ['가게', 'gage', 'shop'], ['역', 'yeok', 'station'], ['공항', 'gonghang', 'airport'],
+        ['병원', 'byeongwon', 'hospital'], ['공원', 'gongwon', 'park'],
+        ['식당', 'sikdang', 'restaurant'], ['호텔', 'hotel', 'hotel'], ['길', 'gil', 'road']
+      ]),
+      mk('qwords', 'Question words', 'Ask about anything', [
+        ['뭐', 'mwo', 'what'], ['누구', 'nugu', 'who'], ['어디', 'eodi', 'where'],
+        ['언제', 'eonje', 'when'], ['왜', 'wae', 'why'], ['어떻게', 'eotteoke', 'how'],
+        ['얼마', 'eolma', 'how much'], ['어느', 'eoneu', 'which']
+      ]),
+      mk('phrase', 'Useful phrases', 'Ready-made sentences', [
+        ['천만에요', 'cheonmaneyo', 'you are welcome'],
+        ['이해가 안 돼요', 'ihae ga an dwaeyo', 'I do not understand'],
+        ['화장실이 어디예요', 'hwajangsiri eodiyeyo', 'where is the toilet'],
+        ['얼마예요', 'eolmayeyo', 'how much is it'],
+        ['한국어를 못해요', 'hangugeoreul mothaeyo', 'I cannot speak Korean'],
+        ['도와주세요', 'dowajuseyo', 'help me']
+      ]),
+      mk('body', 'Body and health', 'At the doctor', [
+        ['머리', 'meori', 'head'], ['눈', 'nun', 'eye'], ['귀', 'gwi', 'ear'], ['입', 'ip', 'mouth'],
+        ['손', 'son', 'hand'], ['발', 'bal', 'foot'], ['배', 'bae', 'stomach'], ['약', 'yak', 'medicine']
+      ]),
+      mk('animal', 'Animals and nature', 'Outdoors', [
+        ['고양이', 'goyangi', 'cat'], ['개', 'gae', 'dog'], ['새', 'sae', 'bird'],
+        ['말', 'mal', 'horse'], ['소', 'so', 'cow'], ['나무', 'namu', 'tree'],
+        ['꽃', 'kkot', 'flower'], ['바다', 'bada', 'sea']
       ])
     ]
   },

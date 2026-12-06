@@ -10,6 +10,7 @@ const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 function defaults() {
   return {
     xp: 0, streak: 0, lastDay: '', lang: 'ja', progress: {}, settingsAt: 0,
+    weekStart: '', weekXp: 0,
     settings: { showPron: true, voiceOn: true, autoPlay: false, listening: true, rate: 1, publish: true }
   };
 }
@@ -57,6 +58,12 @@ let resetArm = false;
 const APP_ID = 'app_9662fd6f1061e44d';
 const BAG = 'lern-progress';
 const CLOUD_KEY = 'save';
+const SITE = 'https://lern.sdisk.us';
+/* Set window.LERN_BADGE_API in index.html to the deployed badge function, for
+   example https://lern-badges.example.workers.dev/badges. Empty means off. */
+const BADGE_API = (typeof window !== 'undefined' && window.LERN_BADGE_API) || '';
+/* Same worker, seal/open endpoints. The encryption key lives there, never here. */
+const SAVE_API = (typeof window !== 'undefined' && window.LERN_SAVE_API) || '';
 
 let rotur = null;
 let user = null;
@@ -74,6 +81,19 @@ function mergeStores(a, b) {
   out.xp = Math.max(a.xp || 0, b.xp || 0);
   out.streak = Math.max(a.streak || 0, b.streak || 0);
   out.lastDay = (a.lastDay || '') > (b.lastDay || '') ? a.lastDay : b.lastDay;
+  // Weekly XP belongs to one week; keep the numbers from the newer week.
+  const aWeek = a.weekStart || '';
+  const bWeek = b.weekStart || '';
+  if (aWeek === bWeek) {
+    out.weekStart = aWeek;
+    out.weekXp = Math.max(a.weekXp || 0, b.weekXp || 0);
+  } else if (aWeek > bWeek) {
+    out.weekStart = aWeek;
+    out.weekXp = a.weekXp || 0;
+  } else {
+    out.weekStart = bWeek;
+    out.weekXp = b.weekXp || 0;
+  }
   // Settings follow the account: whichever device changed them last wins.
   const localAt = a.settingsAt || 0;
   const remoteAt = b.settingsAt || 0;
@@ -101,13 +121,105 @@ function mergeStores(a, b) {
   return out;
 }
 
-function cloudPayload() {
-  return {
-    v: 1,
-    xp: store.xp, streak: store.streak, lastDay: store.lastDay, lang: store.lang,
-    settings: store.settings, settingsAt: store.settingsAt || 0,
-    progress: store.progress
+/* Compact save: unit completions as "<lang>-<unit>.<count>" joined by |,
+   then a # and the small JSON blob for everything that is not per-unit.
+   Example: 0-0.2|0-3.1|1-r.4#{"v":2,"xp":120,...}   (r = mixed review) */
+function serializeSave() {
+  const keys = Object.keys(langs);
+  const parts = [];
+  keys.forEach((k, li) => {
+    const p = store.progress[k];
+    if (!p || !p.done) return;
+    langs[k].units.forEach((u, ui) => {
+      const n = p.done[u.id] || 0;
+      if (n > 0) parts.push(`${li}-${ui}.${n}`);
+    });
+    if ((p.done.__review || 0) > 0) parts.push(`${li}-r.${p.done.__review}`);
+  });
+  const meta = {
+    v: 2,
+    xp: store.xp, streak: store.streak, lastDay: store.lastDay,
+    weekStart: store.weekStart || '', weekXp: store.weekXp || 0,
+    lang: store.lang, settingsAt: store.settingsAt || 0, settings: store.settings,
+    placed: keys.map((k, i) => (store.progress[k] && store.progress[k].placed ? i : -1)).filter(i => i >= 0),
+    order: keys   // keeps the indices meaningful if courses are reordered later
   };
+  return parts.join('|') + '#' + JSON.stringify(meta);
+}
+
+function parseSave(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  const cut = raw.indexOf('#');
+  const progressPart = cut < 0 ? raw : raw.slice(0, cut);
+  const metaPart = cut < 0 ? '{}' : raw.slice(cut + 1);
+  let meta;
+  try { meta = JSON.parse(metaPart); } catch (e) { return null; }
+  const out = defaults();
+  ['xp', 'streak', 'lastDay', 'weekStart', 'weekXp', 'settingsAt', 'lang'].forEach(f => {
+    if (meta[f] !== undefined) out[f] = meta[f];
+  });
+  out.settings = { ...defaults().settings, ...(meta.settings || {}) };
+  out.progress = {};
+  const keys = (Array.isArray(meta.order) ? meta.order : Object.keys(langs))
+    .map(k => (langs[k] ? k : null));
+  (meta.placed || []).forEach(i => {
+    if (keys[i]) out.progress[keys[i]] = { done: {}, placed: true };
+  });
+  progressPart.split('|').forEach(tok => {
+    const m = /^(\d+)-(\d+|r)\.(\d+)$/.exec(tok);
+    if (!m) return;
+    const k = keys[Number(m[1])];
+    if (!k) return;
+    const id = m[2] === 'r' ? '__review' : (langs[k].units[Number(m[2])] || {}).id;
+    if (!id) return;
+    const p = out.progress[k] || (out.progress[k] = { done: {}, placed: false });
+    p.done[id] = Number(m[3]);
+  });
+  if (!langs[out.lang]) out.lang = 'ja';
+  return out;
+}
+
+/* ---- Sealing ------------------------------------------------------------
+   With worker deployed the save is AES-GCM sealed there, so the key never
+   reaches the browser. Without it, saves are compact but not encrypted. */
+
+function saveApi(path) { return SAVE_API.replace(/\/$/, '') + path; }
+
+async function sealSave(plain) {
+  const res = await rotur.fetch(saveApi('/seal'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ data: plain })
+  });
+  const body = res && typeof res.json === 'function' ? await res.json() : null;
+  if (!body || typeof body.sealed !== 'string') throw new Error('could not seal save');
+  return body.sealed;
+}
+
+async function openSave(sealed) {
+  const res = await rotur.fetch(saveApi('/open'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sealed })
+  });
+  const body = res && typeof res.json === 'function' ? await res.json() : null;
+  if (!body || typeof body.data !== 'string') throw new Error('could not open save');
+  return body.data;
+}
+
+/* Accepts the current sealed/compact format and the older JSON object. */
+async function readRemote(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') return parseSave(raw);
+  if (typeof raw !== 'object') return null;
+  if (typeof raw.sealed === 'string') {
+    if (!SAVE_API) throw new Error('save is encrypted but no save API is configured');
+    const plain = await openSave(raw.sealed);
+    return plain ? parseSave(plain) : null;
+  }
+  if (typeof raw.data === 'string') return parseSave(raw.data);
+  if ('xp' in raw || 'progress' in raw) return normalize(raw);
+  return null;
 }
 
 function scheduleCloudSave() {
@@ -120,10 +232,23 @@ function scheduleCloudSave() {
 async function pushCloud() {
   cloudTimer = null;
   if (!rotur || !user) return;
+  const plain = serializeSave();
+  let value = null;
+  let encrypted = false;
+  if (SAVE_API && typeof rotur.fetch === 'function') {
+    try {
+      value = { v: 2, sealed: await sealSave(plain), at: Date.now() };
+      encrypted = true;
+    } catch (e) {
+      value = null;   // fall back below; the failure is shown as "Unencrypted"
+    }
+  }
+  if (!value) value = { v: 2, data: plain, at: Date.now() };
   try {
-    await rotur.storage.set(BAG, CLOUD_KEY, cloudPayload());
-    saveState = 'saved';
+    await rotur.storage.set(BAG, CLOUD_KEY, value);
+    saveState = encrypted ? 'saved' : 'plain';
     pushActivity();   // the card's XP and streak follow the save
+    syncBadges();
   } catch (e) {
     saveState = 'error';
   }
@@ -136,13 +261,48 @@ async function pushCloud() {
    Activities live on the socket, so they show while lern is open. */
 
 let presence = 'off';   // off | connecting | live | error
+let lessonStartedAt = 0;
 
+function unitLink(id) { return `${SITE}/#/${store.lang}/${id}`; }
+
+/* Monday of the current week, UTC, matching how Rotur counts weeks. */
+function weekKey() {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+function addXp(n) {
+  store.xp += n;
+  const wk = weekKey();
+  if (store.weekStart !== wk) { store.weekStart = wk; store.weekXp = 0; }
+  store.weekXp = (store.weekXp || 0) + n;
+}
+
+/* The card names the unit being practised and links straight to it; otherwise
+   it summarises the language and links to the course. */
 function activityPayload() {
-  return {
-    title: 'Practicing on lern',
-    status: `${store.xp} XP - ${store.streak} day streak`,
-    url: 'https://lern.sdisk.us'
+  const label = langs[store.lang].label;
+  const stats = langStats(store.lang);
+  const payload = {
+    id: 'lern',
+    title: 'lern',
+    details: `${label} - ${stats.complete}/${stats.total} units`,
+    status: `${store.weekXp || 0} XP this week - ${store.streak} day streak`,
+    url: `${SITE}/#/${store.lang}`,
+    // kept as-is by Rotur, so friends can read exact numbers
+    lern: { xp: store.xp, week: store.weekXp || 0, streak: store.streak, week_start: store.weekStart || '' }
   };
+  const unit = view === 'lesson' && lesson && lesson.mode === 'lesson'
+    ? courseUnits()[lesson.unitIndex]
+    : null;
+  if (unit) {
+    payload.title = `Practicing ${label}`;
+    payload.details = unit.title;
+    payload.url = unitLink(unit.id);
+    payload.start_time = lessonStartedAt || Date.now();
+  }
+  return payload;
 }
 
 function socketCall(fn) {
@@ -156,7 +316,7 @@ function socketCall(fn) {
 
 function pushActivity() {
   if (presence !== 'live' || !rotur || !rotur.socket || !store.settings.publish) return;
-  socketCall(() => rotur.socket.setPlaying('lern', activityPayload()));
+  socketCall(() => rotur.socket.addActivity(activityPayload()));
 }
 
 async function startPresence() {
@@ -198,12 +358,34 @@ function presenceText() {
   }[presence] || '';
 }
 
+/* Badges are granted by the serverless function in worker/, which is the only
+   place the app secret exists. Without that URL this does nothing. */
+let badgeSyncedXp = -1;
+
+async function syncBadges() {
+  if (!BADGE_API || !rotur || !user) return;
+  if (typeof rotur.fetch !== 'function') return;
+  if (store.xp < 100 || badgeSyncedXp === store.xp) return;
+  const xp = store.xp;
+  try {
+    await rotur.fetch(BADGE_API, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ xp })
+    });
+    badgeSyncedXp = xp;
+  } catch (e) {
+    // badges are a bonus: a failure never affects lessons or saves
+  }
+}
+
 function saveStatusText() {
   return {
     idle: 'Progress will be saved to this account',
     loading: 'Loading saved progress...',
     saving: 'Saving...',
     saved: 'Saved to your Rotur account',
+    plain: 'Saved, not encrypted: set window.LERN_SAVE_API to seal saves on the worker',
     error: 'Not saved. Allow storage access for lern, then save again.'
   }[saveState] || '';
 }
@@ -213,14 +395,14 @@ async function hydrate() {
   saveState = 'loading';
   if (view === 'settings') render();
   try {
-    const remote = await rotur.storage.getKey(BAG, CLOUD_KEY);
-    if (remote && typeof remote === 'object') {
-      const before = JSON.stringify(cloudPayload());
+    const remote = await readRemote(await rotur.storage.getKey(BAG, CLOUD_KEY));
+    if (remote) {
+      const before = serializeSave();
       store = mergeStores(store, remote);
       persistLocal();
       saveState = 'saved';
       // the merged result may be newer than what the account held
-      if (JSON.stringify(cloudPayload()) !== before) scheduleCloudSave();
+      if (serializeSave() !== before) scheduleCloudSave();
     } else {
       saveState = 'idle';
       scheduleCloudSave();
@@ -259,6 +441,7 @@ async function signInChanged(next) {
   render();
   await hydrate();
   startPresence();
+  applyDeepLink();
 }
 
 async function doSignIn() {
@@ -441,16 +624,21 @@ function cur() { return lesson.qs[lesson.i]; }
 function makeQuestion(kind, w, pool) {
   const group = shuffle([w, ...pick(pool.filter(x => x !== w), 3)]);
   const label = langs[store.lang].label;
-  const ja = store.lang === 'ja';
+  const roman = !!langs[store.lang].roman;   // ja, zh, ko: type a romanisation
+  const romanName = { ja: 'romaji', zh: 'pinyin', ko: 'romanisation' }[store.lang] || 'reading';
   const code = isCode();
   if (kind === 'tr2en') return { kind, word: w, prompt: code ? 'What does this do?' : 'What does this mean?', opts: group.map(x => ({ value: x.en })), answer: w.en };
   if (kind === 'hear') return { kind, word: w, prompt: 'What did you hear?', opts: group.map(x => ({ value: x.en })), answer: w.en };
   if (kind === 'en2tr') return { kind, word: w, prompt: code ? 'Pick the code:' : `Pick the ${label}:`, opts: group.map(x => ({ value: x.t, sub: x.kana || x.p })), answer: w.t };
-  if (kind === 'type') return {
-    kind, word: w, accept: code ? [w.t] : ja ? [w.p, w.kana].filter(Boolean) : [w.t],
-    prompt: code ? 'Type the code:' : ja ? (w.kana ? 'Type the reading:' : 'Type the romaji:') : `Type it in ${label}:`
-  };
-  return { kind, word: w, prompt: 'Type what you hear:', accept: ja ? [w.t, w.p, w.kana].filter(Boolean) : [w.t] };
+  if (kind === 'type') {
+    const accept = code ? [w.t] : roman ? [w.p, w.kana].filter(Boolean) : [w.t];
+    const prompt = code ? 'Type the code:'
+      : store.lang === 'ja' && w.kana ? 'Type the reading:'
+        : roman ? `Type the ${romanName}:`
+          : `Type it in ${label}:`;
+    return { kind, word: w, accept, prompt };
+  }
+  return { kind, word: w, prompt: 'Type what you hear:', accept: roman ? [w.t, w.p, w.kana].filter(Boolean) : [w.t] };
 }
 
 function buildLesson(unit) {
@@ -494,9 +682,43 @@ function newLesson(mode, qs, unitIndex) {
   render();
 }
 
+/* ---- Links --------------------------------------------------------------
+   #/<lang> opens a language and #/<lang>/<unit> opens that unit, so an activity
+   card can point straight at the lesson someone was practising. */
+
+function setHash(path) {
+  const next = '#' + path;
+  try {
+    if (location.hash === next) return;
+    if (typeof history !== 'undefined' && history && typeof history.replaceState === 'function') {
+      history.replaceState(null, '', next);
+    } else {
+      location.hash = next;
+    }
+  } catch (e) {}
+}
+
+function applyDeepLink() {
+  const raw = String((typeof location !== 'undefined' && location.hash) || '');
+  const m = /^#\/([a-z]{2})(?:\/([A-Za-z0-9_-]+))?$/.exec(raw);
+  if (!m || !langs[m[1]]) return false;
+  if (store.lang !== m[1]) { store.lang = m[1]; persistLocal(); }
+  const id = m[2];
+  if (!id) { view = 'home'; setHash('/' + store.lang); render(); return true; }
+  const idx = courseUnits().findIndex(u => u.id === id);
+  if (idx < 0 || !isOpen(idx)) { view = 'home'; setHash('/' + store.lang); render(); return true; }
+  startLesson(idx);
+  return true;
+}
+
 function startLesson(i) {
   if (!user) return;
-  newLesson('lesson', buildLesson(courseUnits()[i]), i);
+  const unit = courseUnits()[i];
+  if (!unit) return;
+  lessonStartedAt = Date.now();
+  newLesson('lesson', buildLesson(unit), i);
+  setHash('/' + store.lang + '/' + unit.id);
+  pushActivity();
 }
 function startPlacement() {
   if (!user) return;
@@ -534,7 +756,7 @@ function check() {
 }
 
 function next() {
-  if (lesson.mode === 'lesson' && lesson.hearts <= 0) { view = 'failed'; render(); return; }
+  if (lesson.mode === 'lesson' && lesson.hearts <= 0) { view = 'failed'; render(); pushActivity(); return; }
   lesson.i++;
   lesson.picked = null;
   lesson.typed = '';
@@ -553,7 +775,7 @@ function finishLesson() {
   const p = prog();
   const was = p.done[u.id] || 0;
   const gained = lesson.right * 10;
-  store.xp += gained;
+  addXp(gained);
   p.done[u.id] = was + 1;
   if (store.lastDay !== today()) {
     const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
@@ -564,6 +786,7 @@ function finishLesson() {
   info = { gained, unlocked: !was && nx && !u.review && !nx.review ? nx.title : '' };
   view = 'done';
   render();
+  pushActivity();
 }
 
 function finishPlacement() {
@@ -580,6 +803,7 @@ function finishPlacement() {
   info = { score: lesson.right, total: lesson.qs.length, start };
   view = 'placed';
   render();
+  pushActivity();
 }
 
 function go(v) {
@@ -587,7 +811,9 @@ function go(v) {
   view = v;
   lesson = null;
   resetArm = false;
+  setHash('/' + store.lang);
   render();
+  pushActivity();
 }
 
 function saveChip() {
@@ -596,6 +822,7 @@ function saveChip() {
     loading: ['cloud', 'Loading'],
     saving: ['cloud', 'Saving'],
     saved: ['check', 'Saved'],
+    plain: ['alert-triangle', 'Unencrypted'],
     error: ['alert-triangle', 'Not saved']
   };
   const [ic, label] = map[saveState] || map.idle;
@@ -670,6 +897,13 @@ function renderHome() {
       <div class="bar"><div style="width:${stats.pct}%"></div></div>
       <p class="muted">${base.length} units, ${words} ${isCode() ? 'items' : 'words'}</p>
     </div>
+    <div class="sand-card unit">
+      <div class="grow">
+        <h3>Friends this week</h3>
+        <p class="muted">${store.weekXp || 0} XP this week - compare with your Rotur friends</p>
+      </div>
+      <button class="sand-btn" data-act="friends">${icon('users')} Open</button>
+    </div>
     ${placement}
     <div class="grid">${path}</div>
     ${p.placed ? `<div class="push"><button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="placement">${icon('target')} Retake placement</button></div>` : ''}`;
@@ -685,7 +919,7 @@ function speakRow(big) {
 }
 
 function reveal(w) {
-  const withPron = !isCode() && (store.lang === 'ja' || store.settings.showPron);
+  const withPron = !isCode() && (langs[store.lang].roman || store.settings.showPron);
   if (!withPron) return `${w.t} - ${w.en}`;
   if (w.kana) return `${w.t} (${w.kana}) - ${w.en}`;
   return `${w.t} (${w.p}) - ${w.en}`;
@@ -704,7 +938,7 @@ function renderLesson() {
   let head = '';
   if (q.kind === 'tr2en') head = `<div class="${bigCls}">${esc(w.t)}</div>${showPron ? `<p class="muted center">${esc(w.kana || w.p)}</p>` : ''}${lesson.mode === 'lesson' ? speakRow(false) : ''}`;
   else if (q.kind === 'en2tr') head = `<div class="big">${esc(w.en)}</div>`;
-  else if (q.kind === 'type') head = `<div class="big">${esc(store.lang === 'ja' ? w.t : w.en)}</div>`;
+  else if (q.kind === 'type') head = `<div class="big">${esc(langs[store.lang].roman ? w.t : w.en)}</div>`;
   else head = speakRow(true) || `<p class="muted center">Audio is off. Enable voice in settings.</p>`;
 
   let body = '';
@@ -784,6 +1018,113 @@ function renderPlaced() {
     <div class="push">
       <button class="sand-btn sand-btn--primary sand-btn--full" data-act="home">Go to course</button>
     </div>`;
+}
+
+/* ---- Friends this week --------------------------------------------------
+   Weekly XP is published in the lern activity card. Friends' cards are read
+   from the public status route, so this needs no extra permissions. */
+
+let friendsState = { status: 'idle', rows: [], error: '' };
+
+function friendWeek(act) {
+  if (!act) return null;
+  if (act.lern && typeof act.lern.week === 'number') return act.lern.week;
+  const m = /(\d+)\s*XP this week/.exec(act.status || '');
+  return m ? Number(m[1]) : null;
+}
+
+async function liveStatus(name) {
+  if (rotur && rotur.status && typeof rotur.status.get === 'function') {
+    try { return await rotur.status.get(name); } catch (e) {}
+  }
+  try {
+    const res = await fetch('https://api.rotur.dev/v3/status/live?name=' + encodeURIComponent(name));
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+async function loadFriends() {
+  if (!rotur || !user) return;
+  if (!rotur.friends || typeof rotur.friends.list !== 'function') {
+    friendsState = { status: 'error', rows: [], error: 'This Rotur SDK build has no friends API.' };
+    if (view === 'friends') render();
+    return;
+  }
+  friendsState = { status: 'loading', rows: friendsState.rows, error: '' };
+  if (view === 'friends') render();
+  let list = [];
+  try {
+    const res = await rotur.friends.list();
+    list = (res && (res.friends || res)) || [];
+    if (!Array.isArray(list)) list = [];
+  } catch (e) {
+    friendsState = { status: 'error', rows: [], error: 'Could not load your Rotur friends.' };
+    if (view === 'friends') render();
+    return;
+  }
+  const rows = list.slice(0, 12)
+    .map(f => ({ name: f.username || f.name, avatar: f.avatar || '', week: null, unit: '' }))
+    .filter(f => f.name);
+  friendsState = { status: 'ready', rows, error: '' };
+  if (view === 'friends') render();
+  await Promise.all(rows.map(async r => {
+    const live = await liveStatus(r.name);
+    const act = live && (live.activities || []).find(a => a && a.id === 'lern');
+    r.week = friendWeek(act);
+    r.unit = (act && act.details) || '';
+  }));
+  rows.sort((a, b) => (b.week === null ? -1 : b.week) - (a.week === null ? -1 : a.week));
+  if (view === 'friends') render();
+}
+
+function openFriends() {
+  if (!user) return;
+  view = 'friends';
+  setHash('/' + store.lang);
+  render();
+  loadFriends();
+}
+
+function renderFriends() {
+  if (!user) return renderLogin();
+  const me = {
+    name: user.username || user.name || 'you',
+    avatar: user.avatar || '',
+    week: store.weekXp || 0,
+    unit: '',
+    me: true
+  };
+  const rows = [...friendsState.rows, me]
+    .sort((a, b) => (b.week === null ? -1 : b.week) - (a.week === null ? -1 : a.week));
+  const body = friendsState.status === 'error'
+    ? `<div class="sand-alert sand-alert-error">${esc(friendsState.error)}</div>`
+    : friendsState.status === 'loading' && !friendsState.rows.length
+      ? `<p class="muted center">Looking up your friends...</p>`
+      : friendsState.rows.length
+        ? ''
+        : `<div class="sand-card center"><p class="muted">No Rotur friends yet. Add some on rotur.dev and their weekly lern XP shows up here.</p></div>`;
+  const list = rows.map(r => `<div class="sand-card unit ${r.me ? 'done' : ''}">
+      ${r.avatar
+        ? `<img class="avatar" src="${esc(r.avatar)}" alt="">`
+        : `<span class="avatar avatar-fb">${icon('user')}</span>`}
+      <div class="grow">
+        <h3>${esc(r.name)}${r.me ? ' (you)' : ''}</h3>
+        <p class="muted">${r.unit ? esc(r.unit) : r.week === null ? 'No lern activity right now' : 'Practising on lern'}</p>
+      </div>
+      <span class="sand-chip">${icon('zap')} ${r.week === null ? '-' : r.week} XP</span>
+    </div>`).join('');
+  return `
+    <div class="top">
+      <button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="home">${icon('arrow-left')} Back</button>
+      <h2>Friends this week</h2>
+      <button class="sand-btn sand-btn--ghost sand-btn--sm" data-act="friends" aria-label="Refresh">${icon('refresh-cw')}</button>
+    </div>
+    ${body}
+    <div class="grid">${list}</div>
+    <p class="muted center">Weekly XP resets on Monday. Friends need lern open to share a number.</p>`;
 }
 
 function renderLogin() {
@@ -884,7 +1225,7 @@ function renderSettings() {
     </div>
     ${renderAccount()}
     <div class="sand-card">
-      ${switchRow('showPron', 'Show pronunciation', 'Romaji for Japanese, respelling for Spanish and German')}
+      ${switchRow('showPron', 'Show pronunciation', 'Romaji, pinyin and Korean romanisation, plus respelling for Spanish and German')}
       ${switchRow('voiceOn', 'Voice', 'Play words with speech synthesis')}
       ${switchRow('autoPlay', 'Auto-play audio', 'Speak words when they appear')}
       ${switchRow('listening', 'Listening questions', 'Hear a word, then pick or type it')}
@@ -910,7 +1251,7 @@ function icons() {
 }
 
 function render() {
-  const views = { home: renderHome, lesson: renderLesson, done: renderDone, failed: renderFailed, placed: renderPlaced, settings: renderSettings, login: renderLogin, offline: renderOffline };
+  const views = { home: renderHome, lesson: renderLesson, done: renderDone, failed: renderFailed, placed: renderPlaced, settings: renderSettings, friends: renderFriends, login: renderLogin, offline: renderOffline };
   document.getElementById('app').innerHTML = views[view]();
   icons();
   if (view !== 'lesson') return;
@@ -936,6 +1277,7 @@ document.getElementById('app').addEventListener('click', e => {
   else if (act === 'signin') doSignIn();
   else if (act === 'signout') doSignOut();
   else if (act === 'sync') { saveState = 'saving'; render(); pushCloud(); }
+  else if (act === 'friends') openFriends();
   else if (act === 'retry') location.reload();
   else if (act === 'start') startLesson(Number(v));
   else if (act === 'placement') startPlacement();

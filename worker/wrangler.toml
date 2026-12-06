@@ -1,0 +1,7 @@
+name = "lern-badges"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+# Secrets are not set here. Run:
+#   npx wrangler secret put ROTUR_APP_SECRET
+#   npx wrangler secret put SESSION_SECRET

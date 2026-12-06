@@ -1,87 +1,157 @@
 # lern
 
-Short, phone-sized language and code lessons: Japanese, JavaScript, Python, Spanish and German.
+Short, phone-sized language and code lessons. Sign in with Rotur and progress follows the account.
+
+Seven courses: Japanese (kana, kanji), Chinese, Korean, JavaScript, Python, Spanish, German.
 
 ## Layout
 
 ```
-index.html        page shell, links the stylesheet and scripts
+index.html        page shell, CSS/JS links, worker endpoints
 assets/app.css    app styles on top of the sand design system
 js/data.js        all course content (langs -> units -> words)
-js/app.js         lesson engine, Rotur sign-in, cloud saves, settings, speech
+js/app.js         lesson engine, Rotur sign-in, saves, activity, friends
+worker/           serverless functions: seal/open saves, grant XP badges
 CNAME             custom domain for GitHub Pages
 ```
 
 Course content lives only in `js/data.js`. A unit is built with either:
 
-- `mk(id, title, desc, [[text, pronunciation, english], ...])` for spoken languages
+- `mk(id, title, desc, [[text, pronunciation, english, kana?], ...])` for spoken languages
 - `mkc(id, title, desc, [[code, meaning], ...])` for code courses
 
-Spoken words take an optional fourth value, the kana reading. Kanji units use it so the reading is
-taught as kana and accepts either kana or romaji when typing.
+Languages with `roman: true` (Japanese, Chinese, Korean) ask for a romanisation when typing
+(romaji, pinyin, romanisation) and show the script in the prompt. Kanji words take a fourth
+value, the kana reading, and accept kana or romaji. Pinyin is compared without tone marks.
 
-Units unlock in order, so new units should be appended or inserted where they belong in the path.
-A "Mixed review" unit is generated at the top of each path from words in units already finished,
-so it never needs to be added to the data file.
+Units unlock in order. A "Mixed review" unit is generated at the top of each path from words in
+units already finished, so it never needs to be added to the data file.
 
 ## Accounts and saving
 
-lern cannot be used without signing in. The page loads `rotur-sdk` from unpkg (pinned to 3.14.1, the
-IIFE build that exposes `window.Rotur`) and creates one client:
+lern cannot be used without signing in. The page loads `rotur-sdk` from unpkg (pinned to 3.14.1,
+the IIFE build that exposes `window.Rotur`):
 
 ```js
 const rotur = new Rotur({ app: "app_9662fd6f1061e44d" });
 rotur.onChange(user => ...);   // null when signed out
 ```
 
-Signed-out visitors get the sign-in gate; every lesson, setting and save path is behind it.
-
-Progress is stored on the person's Rotur account, not in this repo:
+Progress is stored on the person's Rotur account:
 
 - bag (storage ID): `lern-progress`
-- key: `save`, one JSON object per account holding `xp`, `streak`, `lastDay`, `lang`, per-unit `progress` and `settings`
-- permissions: the SDK asks for `storage:view` when loading and `storage:manage` when saving
+- key: `save`
+- permissions: the SDK asks for `storage:view` when loading, `storage:manage` when saving
 
-Local `localStorage` is only a cache, keyed `lern:<user id>`, so two accounts on one browser never see
-each other's course. On sign-in the cache and the cloud save are merged by taking the highest count per
-unit, so an older device cannot erase newer progress.
+### Format
 
-Voice, speed, pronunciation and the other settings sync too. They are one object with a `settingsAt`
-stamp, and the newer stamp wins, so a device that just changed a setting is not overridden by an older
-save; a fresh device picks up the account's settings.
+One compact string, not a JSON tree:
 
-Saves are debounced, retried on the next change, and a refused or failed write only sets a "Not saved"
-note in Settings; it never blocks a lesson. The home header shows the signed-in avatar and a save chip
-(Saved / Saving / Not saved).
-
-## Showing XP on the Rotur profile
-
-While signed in, lern puts XP and streak on the person's Rotur profile as an activity card:
-
-```js
-rotur.socket.setPlaying("lern", { title: "Practicing on lern", status: `${xp} XP - ${streak} day streak`, url: "https://lern.sdisk.us" });
+```
+0-0.2|0-3.1|1-r.4|3-5.1#{"v":2,"xp":420,"streak":6,"lastDay":"2026-12-05",...}
 ```
 
-- This needs the status socket (`rotur.connectSocket()`), so the person shows as online and the card
-  disappears when the tab closes or they sign out.
-- The card is refreshed after every successful save and removed on sign-out.
-- Settings has a "Show XP on Rotur" switch (on by default) that stops the socket and removes the card.
-- App badges are not used: granting them needs the apps API with the app secret, which a static page
-  must not have.
+Before the `#`, each `|` part is `<language>-<unit>.<completions>` using indices into `langs`
+and the language's unit list; `r` means the mixed review unit. After the `#`, a small JSON blob
+holds XP, streak, week, current language, settings and the settings stamp. A fresh account is
+`#{"v":2,...}`.
+
+Parsing is defensive: unknown tokens, out-of-range indices and missing keys are ignored, and
+older JSON-object saves (`{v:1, xp, progress}`) are still accepted and migrated on the next save.
+The meta blob records the language `order` used by the indices, so reordering tabs cannot move
+someone's progress to another course. Unit positions inside a language are part of the format:
+add new units at the end of a course, or bump the version and migrate.
+
+### Sealing
+
+With the worker configured, the string is encrypted before it reaches storage:
+
+1. the page posts it to `POST /seal`;
+2. the worker encrypts it with AES-GCM, keyed by `PROGRESS_KEY` (server-side secret) and bound
+   to the caller's username;
+3. only `{ v: 2, sealed: "<iv>.<ciphertext>" }` is written to Rotur storage;
+4. loading sends it to `POST /open` and gets the string back.
+
+A password shipped in the page would not be encryption from anyone who can read the JS, so the
+key lives only on the worker. Without the worker, saves are still compact but plaintext, and the
+home header says `Unencrypted` instead of `Saved`.
+
+### Autosave
+
+Every progress change (lesson complete, placement, review, language switch, any setting, reset)
+writes the local cache and schedules a cloud save 600 ms later, so bursts collapse into one write.
+A pending save is flushed when the tab is hidden or closed. `Save now` in Settings forces one.
+A refused or failed write only sets a "Not saved" note; lessons keep working.
+
+### Merging
+
+On sign-in the cache and the account save are merged:
+
+- per unit, the highest completion count wins;
+- weekly XP comes from the newer week;
+- settings come from the newer `settingsAt` stamp;
+- a merged result that differs from what the account held is pushed back.
+
+Local `localStorage` is only a cache, keyed `lern:<user id>`, so two accounts on one browser never
+see each other's course. Pre-account saves are adopted once.
+
+## Deep links
+
+- `https://lern.sdisk.us/#/ja` opens Japanese
+- `https://lern.sdisk.us/#/ja/hira2` opens that unit (home if it is still locked)
+
+## Rotur profile, friends and badges
+
+While signed in, an activity card shows progress on the person's Rotur profile:
+
+```js
+rotur.socket.addActivity({
+  id: "lern",
+  title: "Practicing Japanese",
+  details: "Hiragana: k-row",
+  status: "120 XP this week - 4 day streak",
+  url: "https://lern.sdisk.us/#/ja/hira2",
+  start_time: Date.now(),
+  lern: { xp: 420, week: 120, streak: 4 }
+});
+```
+
+When not in a lesson it reads `lern`, `<language> - 3/39 units`, the weekly XP and links to the
+course. The card is refreshed after each save and removed on sign-out or when the tab closes.
+Settings has a `Show XP on Rotur` switch (on by default, synced).
+
+`Friends this week` lists Rotur friends with their weekly XP, read from the public
+`GET /v3/status/live?name=` route (no extra permission) and parsed from the activity's `lern`
+field, falling back to the `NN XP this week` text. Friends appear only while lern is open in
+their browser.
+
+Badges are different: Rotur only lets a server grant them. `worker/` does that from XP. See
+`worker/README.md`. Without the worker URL set, lern skips badge syncing.
+
+## Configuration
+
+In `index.html`, before the app scripts:
+
+```html
+<script>window.LERN_SAVE_API = "https://<worker>";</script>
+<script>window.LERN_BADGE_API = "https://<worker>/badges";</script>
+```
+
+`LERN_SAVE_API` is used as a base (`/seal` and `/open` are appended), so give it the worker root.
+Both default to empty, which disables sealing and badges.
 
 ### The app secret
 
-The app ID in `js/app.js` is public and safe to commit. The app secret (`rsec_...`) is not: it is for
-the apps API from a server only. Never put it in this repo, in `index.html` or in the JS. If one is ever
-exposed, rotate it in the app's Settings and credentials page on rotur.dev.
+The app ID above is public and safe to commit. The app secret (`rsec_...`) is not: it belongs on a
+server only, which is why the worker exists. Never put it in this repo, `index.html` or the JS.
+Rotate it in the app's Settings and credentials page on rotur.dev if it is ever exposed.
 
-GitHub Pages must also be listed as a redirect URI for the app, or sign-in will fail:
-`https://lern.sdisk.us/` (and `http://localhost:8000/` while developing).
+GitHub Pages must be listed as a redirect URI for the app: `https://lern.sdisk.us/`
+(and `http://localhost:8000/` while developing).
 
 ## Deploying
 
-The site is a static GitHub Pages project. `CNAME` sets the domain to `lern.sdisk.us`. At the DNS
-provider add a record:
+Static GitHub Pages. `CNAME` sets the domain to `lern.sdisk.us`. At the DNS provider:
 
 ```
 lern.sdisk.us.  CNAME  mc20000-01.github.io.
