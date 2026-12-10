@@ -207,6 +207,244 @@ const langs = {
         ['あめ', 'ame', 'rain'], ['ゆき', 'yuki', 'snow'], ['かぜ', 'kaze', 'wind'],
         ['あつい', 'atsui', 'hot'], ['さむい', 'samui', 'cold'],
         ['はる', 'haru', 'spring'], ['なつ', 'natsu', 'summer'], ['あき', 'aki', 'autumn'], ['ふゆ', 'fuyu', 'winter']
+      ]),
+      mk('hira10', 'Hiragana: voiced k and s', 'が ざ and their rows', [
+        ['が', 'ga', 'ga'], ['ぎ', 'gi', 'gi'], ['ぐ', 'gu', 'gu'], ['げ', 'ge', 'ge'],
+        ['ご', 'go', 'go'], ['ざ', 'za', 'za'], ['じ', 'ji', 'ji'], ['ず', 'zu', 'zu'],
+        ['ぜ', 'ze', 'ze'], ['ぞ', 'zo', 'zo']
+      ]),
+      mk('hira11', 'Hiragana: voiced t, h and p', 'だ ば ぱ rows', [
+        ['だ', 'da', 'da'], ['で', 'de', 'de'], ['ど', 'do', 'do'], ['ば', 'ba', 'ba'],
+        ['び', 'bi', 'bi'], ['ぶ', 'bu', 'bu'], ['べ', 'be', 'be'], ['ぼ', 'bo', 'bo'],
+        ['ぱ', 'pa', 'pa'], ['ぽ', 'po', 'po']
+      ]),
+      mk('hira12', 'Hiragana: combined sounds', 'Small ゃ ゅ ょ', [
+        ['きゃ', 'kya', 'kya'], ['きゅ', 'kyu', 'kyu'], ['きょ', 'kyo', 'kyo'],
+        ['しゃ', 'sha', 'sha'], ['しゅ', 'shu', 'shu'], ['しょ', 'sho', 'sho'],
+        ['ちゃ', 'cha', 'cha'], ['ちゅ', 'chu', 'chu'], ['ちょ', 'cho', 'cho'],
+        ['にゃ', 'nya', 'nya']
+      ]),
+      mk('kata6', 'Katakana: voiced k and s', 'ガ ザ and their rows', [
+        ['ガ', 'ga', 'ga'], ['ギ', 'gi', 'gi'], ['グ', 'gu', 'gu'], ['ゲ', 'ge', 'ge'],
+        ['ゴ', 'go', 'go'], ['ザ', 'za', 'za'], ['ジ', 'ji', 'ji'], ['ズ', 'zu', 'zu'],
+        ['ゼ', 'ze', 'ze'], ['ゾ', 'zo', 'zo']
+      ]),
+      mk('kata7', 'Katakana: p and combined', 'パ and small ャ ュ ョ', [
+        ['パ', 'pa', 'pa'], ['ピ', 'pi', 'pi'], ['プ', 'pu', 'pu'], ['ペ', 'pe', 'pe'],
+        ['ポ', 'po', 'po'], ['キャ', 'kya', 'kya'], ['シュ', 'shu', 'shu'],
+        ['チョ', 'cho', 'cho'], ['ニャ', 'nya', 'nya'], ['リョ', 'ryo', 'ryo']
+      ]),
+      mk('small', 'Small tsu and long vowels', 'きって, コーヒー', [
+        ['きって', 'kitte', 'stamp'], ['がっこう', 'gakkou', 'school'],
+        ['ざっし', 'zasshi', 'magazine'], ['コーヒー', 'koohii', 'coffee'],
+        ['ケーキ', 'keeki', 'cake'], ['スーパー', 'suupaa', 'supermarket'],
+        ['ラーメン', 'raamen', 'ramen'], ['カレー', 'karee', 'curry']
+      ]),
+      mk('kanji9', 'Kanji: money and time', '百 千 万 円 半', [
+        ['百', 'hyaku', 'hundred', 'ひゃく'], ['千', 'sen', 'thousand', 'せん'],
+        ['万', 'man', 'ten thousand', 'まん'], ['円', 'en', 'yen', 'えん'],
+        ['半', 'han', 'half', 'はん'], ['間', 'aida', 'interval or space', 'あいだ'],
+        ['週', 'shuu', 'week', 'しゅう'], ['毎', 'mai', 'every', 'まい'],
+        ['先', 'saki', 'ahead', 'さき'], ['午', 'go', 'noon', 'ご']
+      ]),
+      mk('kanji10', 'Kanji: verbs 2', '話 持 待 買 売', [
+        ['話', 'hanasu', 'to speak', 'はなす'], ['持', 'motsu', 'to hold', 'もつ'],
+        ['待', 'matsu', 'to wait', 'まつ'], ['買', 'kau', 'to buy', 'かう'],
+        ['売', 'uru', 'to sell', 'うる'], ['送', 'okuru', 'to send', 'おくる'],
+        ['教', 'oshieru', 'to teach', 'おしえる'], ['習', 'narau', 'to learn', 'ならう'],
+        ['作', 'tsukuru', 'to make', 'つくる'], ['使', 'tsukau', 'to use', 'つかう']
+      ]),
+      mk('kanji11', 'Kanji: adjectives', '大 小 新 古 高', [
+        ['大', 'oo', 'big', 'おお'], ['小', 'chii', 'small', 'ちい'],
+        ['新', 'atara', 'new', 'あたら'], ['古', 'furu', 'old', 'ふる'],
+        ['高', 'taka', 'high or expensive', 'たか'], ['安', 'yasu', 'cheap', 'やす'],
+        ['長', 'naga', 'long', 'なが'], ['短', 'miji', 'short', 'みじ'],
+        ['多', 'ooi', 'many', 'おおい'], ['少', 'suku', 'few', 'すく']
+      ]),
+      mk('kanji12', 'Kanji: nature 2', '空 海 雨 雪 風', [
+        ['空', 'sora', 'sky', 'そら'], ['海', 'umi', 'sea', 'うみ'],
+        ['雨', 'ame', 'rain', 'あめ'], ['雪', 'yuki', 'snow', 'ゆき'],
+        ['風', 'kaze', 'wind', 'かぜ'], ['石', 'ishi', 'stone', 'いし'],
+        ['森', 'mori', 'forest', 'もり'], ['林', 'hayashi', 'woods', 'はやし'],
+        ['池', 'ike', 'pond', 'いけ'], ['島', 'shima', 'island', 'しま']
+      ]),
+      mk('kanji13', 'Kanji: society', '国 語 名 会 社', [
+        ['国', 'kuni', 'country', 'くに'], ['語', 'go', 'language', 'ご'],
+        ['名', 'na', 'name', 'な'], ['会', 'kai', 'meeting or society', 'かい'],
+        ['社', 'sha', 'company', 'しゃ'], ['員', 'in', 'member', 'いん'],
+        ['店', 'mise', 'shop', 'みせ'], ['駅', 'eki', 'station', 'えき'],
+        ['道', 'michi', 'road', 'みち'], ['県', 'ken', 'prefecture', 'けん']
+      ]),
+      mk('classroom', 'Classroom', 'Desk and stationery', [
+        ['つくえ', 'tsukue', 'desk'], ['いす', 'isu', 'chair'], ['ペン', 'pen', 'pen'],
+        ['えんぴつ', 'enpitsu', 'pencil'], ['ノート', 'nooto', 'notebook'],
+        ['でんわ', 'denwa', 'telephone'], ['かばん', 'kaban', 'bag'],
+        ['とけい', 'tokei', 'clock'], ['まど', 'mado', 'window'], ['ドア', 'doa', 'door']
+      ]),
+      mk('house', 'House and home', 'Rooms and appliances', [
+        ['へや', 'heya', 'room'], ['だいどころ', 'daidokoro', 'kitchen'],
+        ['おふろ', 'ofuro', 'bath'], ['ベッド', 'beddo', 'bed'],
+        ['テーブル', 'teeburu', 'table'], ['でんき', 'denki', 'electricity'],
+        ['かぎ', 'kagi', 'key'], ['ふとん', 'futon', 'futon'],
+        ['れいぞうこ', 'reizouko', 'fridge'], ['せんたくき', 'sentakuki', 'washing machine']
+      ]),
+      mk('transport', 'Travel and transport', 'Trains, buses and ships', [
+        ['でんしゃ', 'densha', 'train'], ['バス', 'basu', 'bus'],
+        ['ひこうき', 'hikouki', 'plane'], ['じてんしゃ', 'jitensha', 'bicycle'],
+        ['ふね', 'fune', 'ship'], ['きっぷ', 'kippu', 'ticket'],
+        ['にもつ', 'nimotsu', 'luggage'], ['りょこう', 'ryokou', 'trip'],
+        ['ちず', 'chizu', 'map'], ['はし', 'hashi', 'bridge']
+      ]),
+      mk('work', 'Work and money', 'The office and pay', [
+        ['しごと', 'shigoto', 'work'], ['かいしゃ', 'kaisha', 'company'],
+        ['しゃちょう', 'shachou', 'company president'], ['かいぎ', 'kaigi', 'meeting'],
+        ['メール', 'meeru', 'email'], ['パソコン', 'pasokon', 'computer'],
+        ['きゅうりょう', 'kyuuryou', 'salary'], ['ざんぎょう', 'zangyou', 'overtime'],
+        ['やすみ', 'yasumi', 'day off'], ['おかね', 'okane', 'money']
+      ]),
+      mk('clothes', 'Clothes', 'What you wear', [
+        ['ふく', 'fuku', 'clothes'], ['シャツ', 'shatsu', 'shirt'],
+        ['ズボン', 'zubon', 'trousers'], ['くつ', 'kutsu', 'shoes'],
+        ['ぼうし', 'boushi', 'hat'], ['コート', 'kooto', 'coat'],
+        ['くつした', 'kutsushita', 'socks'], ['セーター', 'seetaa', 'sweater'],
+        ['スカート', 'sukaato', 'skirt'], ['ネクタイ', 'nekutai', 'tie']
+      ]),
+      mk('body2', 'Body and health: more', 'At the doctor', [
+        ['かお', 'kao', 'face'], ['せなか', 'senaka', 'back'], ['ゆび', 'yubi', 'finger'],
+        ['ひざ', 'hiza', 'knee'], ['のど', 'nodo', 'throat'], ['は', 'ha', 'tooth'],
+        ['かみ', 'kami', 'hair'], ['ち', 'chi', 'blood'], ['ねつ', 'netsu', 'fever'],
+        ['けが', 'kega', 'injury']
+      ]),
+      mk('feelings', 'Feelings', 'Saying how you feel', [
+        ['うれしい', 'ureshii', 'happy'], ['かなしい', 'kanashii', 'sad'],
+        ['つかれた', 'tsukareta', 'tired'], ['こわい', 'kowai', 'scary'],
+        ['はずかしい', 'hazukashii', 'embarrassed'], ['うるさい', 'urusai', 'noisy'],
+        ['しずか', 'shizuka', 'quiet'], ['きもち', 'kimochi', 'feeling'],
+        ['しんぱい', 'shinpai', 'worry'], ['ゆめ', 'yume', 'dream']
+      ]),
+      mk('food2', 'Food and drink: more', 'At the table', [
+        ['ぎゅうにゅう', 'gyuunyuu', 'milk'], ['チーズ', 'chiizu', 'cheese'],
+        ['バター', 'bataa', 'butter'], ['さとう', 'satou', 'sugar'],
+        ['しお', 'shio', 'salt'], ['しょうゆ', 'shouyu', 'soy sauce'],
+        ['みそ', 'miso', 'miso'], ['すし', 'sushi', 'sushi'],
+        ['てんぷら', 'tenpura', 'tempura'], ['おにぎり', 'onigiri', 'rice ball']
+      ]),
+      mk('restaurant', 'At the restaurant', 'Ordering and paying', [
+        ['メニュー', 'menyuu', 'menu'], ['ちゅうもん', 'chuumon', 'order'],
+        ['おかんじょう', 'okanjou', 'the bill'], ['はし', 'hashi', 'chopsticks'],
+        ['スプーン', 'supuun', 'spoon'], ['フォーク', 'fooku', 'fork'],
+        ['ナイフ', 'naifu', 'knife'], ['コップ', 'koppu', 'glass'],
+        ['てんいん', 'tenin', 'shop assistant'], ['おつり', 'otsuri', 'change']
+      ]),
+      mk('subjects', 'School subjects', 'What you study', [
+        ['にほんご', 'nihongo', 'Japanese'], ['えいご', 'eigo', 'English'],
+        ['すうがく', 'suugaku', 'maths'], ['かがく', 'kagaku', 'science'],
+        ['れきし', 'rekishi', 'history'], ['おんがく', 'ongaku', 'music'],
+        ['びじゅつ', 'bijutsu', 'art'], ['たいいく', 'taiiku', 'PE'],
+        ['しゅくだい', 'shukudai', 'homework'], ['しけん', 'shiken', 'exam']
+      ]),
+      mk('months', 'Months', 'いちがつ to じゅうにがつ', [
+        ['いちがつ', 'ichigatsu', 'January'], ['にがつ', 'nigatsu', 'February'],
+        ['さんがつ', 'sangatsu', 'March'], ['しがつ', 'shigatsu', 'April'],
+        ['ごがつ', 'gogatsu', 'May'], ['ろくがつ', 'rokugatsu', 'June'],
+        ['しちがつ', 'shichigatsu', 'July'], ['はちがつ', 'hachigatsu', 'August'],
+        ['くがつ', 'kugatsu', 'September'], ['じゅうがつ', 'juugatsu', 'October'],
+        ['じゅういちがつ', 'juuichigatsu', 'November'], ['じゅうにがつ', 'juunigatsu', 'December']
+      ]),
+      mk('days', 'Days and time words', 'This week and last year', [
+        ['かようび', 'kayoubi', 'Tuesday'], ['すいようび', 'suiyoubi', 'Wednesday'],
+        ['もくようび', 'mokuyoubi', 'Thursday'], ['きんようび', 'kinyoubi', 'Friday'],
+        ['どようび', 'doyoubi', 'Saturday'], ['せんしゅう', 'senshuu', 'last week'],
+        ['らいしゅう', 'raishuu', 'next week'], ['こんしゅう', 'konshuu', 'this week'],
+        ['ことし', 'kotoshi', 'this year'], ['きょねん', 'kyonen', 'last year'],
+        ['らいげつ', 'raigetsu', 'next month']
+      ]),
+      mk('counters', 'Counting things', 'ひとつ ふたつ みっつ', [
+        ['ひとつ', 'hitotsu', 'one thing'], ['ふたつ', 'futatsu', 'two things'],
+        ['みっつ', 'mittsu', 'three things'], ['よっつ', 'yottsu', 'four things'],
+        ['いつつ', 'itsutsu', 'five things'], ['むっつ', 'muttsu', 'six things'],
+        ['ななつ', 'nanatsu', 'seven things'], ['やっつ', 'yattsu', 'eight things'],
+        ['ここのつ', 'kokonotsu', 'nine things'], ['とお', 'too', 'ten things'],
+        ['ひとり', 'hitori', 'one person'], ['ふたり', 'futari', 'two people']
+      ]),
+      mk('directions', 'Directions', 'Finding your way', [
+        ['みぎ', 'migi', 'right'], ['ひだり', 'hidari', 'left'],
+        ['まっすぐ', 'massugu', 'straight ahead'], ['まがる', 'magaru', 'to turn'],
+        ['ちかい', 'chikai', 'near'], ['とおい', 'tooi', 'far'],
+        ['となり', 'tonari', 'next to'], ['むかい', 'mukai', 'opposite'],
+        ['きた', 'kita', 'north'], ['みなみ', 'minami', 'south']
+      ]),
+      mk('verbs2', 'More verbs', 'Thinking, making and waiting', [
+        ['ある', 'aru', 'to exist (things)'], ['いる', 'iru', 'to exist (people)'],
+        ['わかる', 'wakaru', 'to understand'], ['しる', 'shiru', 'to know'],
+        ['おもう', 'omou', 'to think'], ['かんがえる', 'kangaeru', 'to think over'],
+        ['つかう', 'tsukau', 'to use'], ['つくる', 'tsukuru', 'to make'],
+        ['はらう', 'harau', 'to pay'], ['まつ', 'matsu', 'to wait'],
+        ['おしえる', 'oshieru', 'to teach'], ['ならう', 'narau', 'to learn']
+      ]),
+      mk('verbs3', 'Everyday verbs', 'する verbs and daily life', [
+        ['あう', 'au', 'to meet'], ['すむ', 'sumu', 'to live'],
+        ['はたらく', 'hataraku', 'to work'], ['やすむ', 'yasumu', 'to rest'],
+        ['べんきょうする', 'benkyou suru', 'to study'],
+        ['りょうりする', 'ryouri suru', 'to cook'],
+        ['そうじする', 'souji suru', 'to clean'],
+        ['せんたくする', 'sentaku suru', 'to do laundry'],
+        ['りょこうする', 'ryokou suru', 'to travel'],
+        ['でんわする', 'denwa suru', 'to phone']
+      ]),
+      mk('polite', 'Polite forms', 'ます and its family', [
+        ['ます', 'masu', 'polite verb ending'], ['ません', 'masen', 'polite negative'],
+        ['ました', 'mashita', 'polite past'],
+        ['ませんでした', 'masen deshita', 'polite past negative'],
+        ['ています', 'teimasu', 'is doing'],
+        ['てください', 'te kudasai', 'please do'],
+        ['てもいい', 'te mo ii', 'may I, it is alright to'],
+        ['てはいけない', 'te wa ikenai', 'must not'],
+        ['たい', 'tai', 'want to'], ['ましょう', 'mashou', 'let us']
+      ]),
+      mk('keigo', 'Honorific Japanese', 'Keigo for work and strangers', [
+        ['いらっしゃる', 'irassharu', 'to be or go (honorific)'],
+        ['めしあがる', 'meshiagaru', 'to eat (honorific)'],
+        ['なさる', 'nasaru', 'to do (honorific)'],
+        ['おっしゃる', 'ossharu', 'to say (honorific)'],
+        ['ごらんになる', 'goran ni naru', 'to see (honorific)'],
+        ['いたす', 'itasu', 'to do (humble)'], ['まいる', 'mairu', 'to go (humble)'],
+        ['おる', 'oru', 'to be (humble)'], ['もうす', 'mousu', 'to say (humble)'],
+        ['いただく', 'itadaku', 'to receive or eat (humble)']
+      ]),
+      mk('adverbs', 'Adverbs', 'How often and how much', [
+        ['とても', 'totemo', 'very'], ['すこし', 'sukoshi', 'a little'],
+        ['たくさん', 'takusan', 'a lot'], ['いつも', 'itsumo', 'always'],
+        ['よく', 'yoku', 'often'], ['ときどき', 'tokidoki', 'sometimes'],
+        ['あまり', 'amari', 'not much'], ['ぜんぜん', 'zenzen', 'not at all'],
+        ['もう', 'mou', 'already'], ['まだ', 'mada', 'not yet'],
+        ['すぐ', 'sugu', 'soon'], ['ゆっくり', 'yukkuri', 'slowly']
+      ]),
+      mk('phrases2', 'Everyday phrases', 'Small talk and good wishes', [
+        ['はじめまして', 'hajimemashite', 'nice to meet you'],
+        ['よろしく', 'yoroshiku', 'please be kind to me'],
+        ['おかげさまで', 'okagesama de', 'thanks to you'],
+        ['しかたがない', 'shikata ga nai', 'it cannot be helped'],
+        ['おつかれさま', 'otsukaresama', 'thanks for your work'],
+        ['がんばって', 'ganbatte', 'do your best'],
+        ['きをつけて', 'ki o tsukete', 'take care'],
+        ['おめでとう', 'omedetou', 'congratulations'],
+        ['いってきます', 'ittekimasu', 'I am going out'],
+        ['おかえり', 'okaeri', 'welcome home']
+      ]),
+      mk('onomatopoeia', 'Sound words', 'Words that paint a feeling', [
+        ['わくわく', 'wakuwaku', 'excited'], ['どきどき', 'dokidoki', 'heart pounding'],
+        ['ぺこぺこ', 'pekopeko', 'very hungry'], ['ぐっすり', 'gussuri', 'sound asleep'],
+        ['さらさら', 'sarasara', 'smooth'], ['ざあざあ', 'zaazaa', 'heavy rain'],
+        ['ぴかぴか', 'pikapika', 'sparkling'], ['こつこつ', 'kotsukotsu', 'steadily']
+      ]),
+      mk('loanwords', 'Katakana words in daily life', 'Borrowed words you will see', [
+        ['テレビ', 'terebi', 'television'], ['ラジオ', 'rajio', 'radio'],
+        ['カメラ', 'kamera', 'camera'], ['アルバイト', 'arubaito', 'part-time job'],
+        ['サッカー', 'sakkaa', 'football'],
+        ['アイスクリーム', 'aisu kuriimu', 'ice cream'],
+        ['パーティー', 'paatii', 'party'],
+        ['インターネット', 'intaanetto', 'internet']
       ])
     ]
   },
@@ -334,6 +572,132 @@ const langs = {
       mk('transport', 'Getting around', 'How people travel', [
         ['火车', 'huǒ chē', 'train'], ['飞机', 'fēi jī', 'plane'], ['汽车', 'qì chē', 'car'],
         ['自行车', 'zì xíng chē', 'bicycle'], ['出租车', 'chū zū chē', 'taxi'], ['地铁', 'dì tiě', 'metro']
+      ]),
+      mk('tones', 'Pinyin tones', 'Same sound, four meanings', [
+        ['妈', 'mā', 'mother (tone 1)'], ['麻', 'má', 'hemp (tone 2)'],
+        ['马', 'mǎ', 'horse (tone 3)'], ['骂', 'mà', 'to scold (tone 4)'],
+        ['吗', 'ma', 'question particle (neutral)'], ['八', 'bā', 'eight'],
+        ['拔', 'bá', 'to pull'], ['把', 'bǎ', 'to hold'], ['爸', 'bà', 'father']
+      ]),
+      mk('measure', 'Measure words', 'The word between a number and a noun', [
+        ['个', 'gè', 'general measure word'], ['只', 'zhī', 'for animals'],
+        ['本', 'běn', 'for books'], ['张', 'zhāng', 'for flat things'],
+        ['条', 'tiáo', 'for long things'], ['辆', 'liàng', 'for vehicles'],
+        ['杯', 'bēi', 'for cups of drink'], ['件', 'jiàn', 'for clothing and matters'],
+        ['位', 'wèi', 'for people, politely'], ['双', 'shuāng', 'for pairs']
+      ]),
+      mk('grammar', 'Grammar words', '的 了 吗 and friends', [
+        ['的', 'de', 'possessive marker'], ['了', 'le', 'marks a completed action'],
+        ['吗', 'ma', 'turns a statement into a question'], ['呢', 'ne', 'and what about'],
+        ['吧', 'ba', 'suggests or softens'], ['很', 'hěn', 'very'], ['都', 'dōu', 'all'],
+        ['也', 'yě', 'also'], ['在', 'zài', 'at, or marks an action in progress'],
+        ['有', 'yǒu', 'to have or there is']
+      ]),
+      mk('time2', 'Days and months', 'The rest of the calendar', [
+        ['星期二', 'xīng qī èr', 'Tuesday'], ['星期三', 'xīng qī sān', 'Wednesday'],
+        ['星期四', 'xīng qī sì', 'Thursday'], ['星期五', 'xīng qī wǔ', 'Friday'],
+        ['星期六', 'xīng qī liù', 'Saturday'], ['一月', 'yī yuè', 'January'],
+        ['二月', 'èr yuè', 'February'], ['十二月', 'shí èr yuè', 'December'],
+        ['上午', 'shàng wǔ', 'morning'], ['下午', 'xià wǔ', 'afternoon']
+      ]),
+      mk('num3', 'Numbers: bigger', 'Hundreds and ten thousands', [
+        ['两百', 'liǎng bǎi', 'two hundred'], ['三百', 'sān bǎi', 'three hundred'],
+        ['五百', 'wǔ bǎi', 'five hundred'], ['六百', 'liù bǎi', 'six hundred'],
+        ['八百', 'bā bǎi', 'eight hundred'], ['九千', 'jiǔ qiān', 'nine thousand'],
+        ['十万', 'shí wàn', 'hundred thousand'], ['两万', 'liǎng wàn', 'twenty thousand']
+      ]),
+      mk('classroom', 'Classroom', 'Study and stationery', [
+        ['老师', 'lǎo shī', 'teacher'], ['学生', 'xué shēng', 'student'],
+        ['书', 'shū', 'book'], ['笔', 'bǐ', 'pen'], ['桌子', 'zhuō zi', 'table'],
+        ['椅子', 'yǐ zi', 'chair'], ['电脑', 'diàn nǎo', 'computer'],
+        ['手机', 'shǒu jī', 'mobile phone'], ['教室', 'jiào shì', 'classroom'],
+        ['学校', 'xué xiào', 'school']
+      ]),
+      mk('house', 'House and home', 'Rooms and furniture', [
+        ['房子', 'fáng zi', 'house'], ['门', 'mén', 'door'], ['窗户', 'chuāng hu', 'window'],
+        ['厨房', 'chú fáng', 'kitchen'], ['床', 'chuáng', 'bed'], ['灯', 'dēng', 'lamp'],
+        ['钥匙', 'yào shi', 'key'], ['花园', 'huā yuán', 'garden'],
+        ['楼', 'lóu', 'building or floor'], ['客厅', 'kè tīng', 'living room']
+      ]),
+      mk('travel', 'Travel', 'Tickets and paperwork', [
+        ['票', 'piào', 'ticket'], ['护照', 'hù zhào', 'passport'],
+        ['行李', 'xíng li', 'luggage'], ['地图', 'dì tú', 'map'],
+        ['旅行', 'lǚ xíng', 'trip'], ['出发', 'chū fā', 'to depart'],
+        ['到达', 'dào dá', 'to arrive'], ['座位', 'zuò wèi', 'seat']
+      ]),
+      mk('work', 'Work', 'The office and pay', [
+        ['工作', 'gōng zuò', 'work or job'], ['公司', 'gōng sī', 'company'],
+        ['老板', 'lǎo bǎn', 'boss'], ['同事', 'tóng shì', 'colleague'],
+        ['会议', 'huì yì', 'meeting'], ['邮件', 'yóu jiàn', 'email'],
+        ['合同', 'hé tóng', 'contract'], ['工资', 'gōng zī', 'salary'],
+        ['加班', 'jiā bān', 'overtime'], ['假期', 'jià qī', 'holiday']
+      ]),
+      mk('clothes', 'Clothes', 'What you wear', [
+        ['衣服', 'yī fu', 'clothes'], ['衬衫', 'chèn shān', 'shirt'],
+        ['裤子', 'kù zi', 'trousers'], ['鞋', 'xié', 'shoes'], ['帽子', 'mào zi', 'hat'],
+        ['外套', 'wài tào', 'coat'], ['裙子', 'qún zi', 'skirt'], ['袜子', 'wà zi', 'socks']
+      ]),
+      mk('emotions', 'Feelings', 'Saying how you feel', [
+        ['高兴', 'gāo xìng', 'happy'], ['难过', 'nán guò', 'sad'], ['累', 'lèi', 'tired'],
+        ['生气', 'shēng qì', 'angry'], ['害怕', 'hài pà', 'afraid'], ['忙', 'máng', 'busy'],
+        ['舒服', 'shū fu', 'comfortable'], ['着急', 'zháo jí', 'anxious'],
+        ['兴奋', 'xīng fèn', 'excited'], ['无聊', 'wú liáo', 'bored']
+      ]),
+      mk('body2', 'Body and health: more', 'At the doctor', [
+        ['脸', 'liǎn', 'face'], ['鼻子', 'bí zi', 'nose'], ['牙', 'yá', 'tooth'],
+        ['腿', 'tuǐ', 'leg'], ['胳膊', 'gē bo', 'arm'], ['背', 'bèi', 'back'],
+        ['头发', 'tóu fa', 'hair'], ['血', 'xuè', 'blood'],
+        ['护士', 'hù shi', 'nurse'], ['医生', 'yī shēng', 'doctor']
+      ]),
+      mk('restaurant', 'At the restaurant', 'Ordering and paying', [
+        ['菜单', 'cài dān', 'menu'], ['点菜', 'diǎn cài', 'to order food'],
+        ['买单', 'mǎi dān', 'to pay the bill'], ['筷子', 'kuài zi', 'chopsticks'],
+        ['杯子', 'bēi zi', 'cup'], ['勺子', 'sháo zi', 'spoon'], ['刀', 'dāo', 'knife'],
+        ['叉子', 'chā zi', 'fork'], ['服务员', 'fú wù yuán', 'waiter'],
+        ['味道', 'wèi dào', 'taste']
+      ]),
+      mk('subjects', 'School subjects', 'What you study', [
+        ['中文', 'zhōng wén', 'Chinese'], ['英文', 'yīng wén', 'English'],
+        ['数学', 'shù xué', 'maths'], ['科学', 'kē xué', 'science'],
+        ['历史', 'lì shǐ', 'history'], ['音乐', 'yīn yuè', 'music'],
+        ['美术', 'měi shù', 'art'], ['体育', 'tǐ yù', 'PE'],
+        ['作业', 'zuò yè', 'homework'], ['考试', 'kǎo shì', 'exam']
+      ]),
+      mk('verbs2', 'More verbs', 'Wanting, knowing and giving', [
+        ['想', 'xiǎng', 'to want'], ['要', 'yào', 'to need or want'],
+        ['能', 'néng', 'can, to be able'], ['会', 'huì', 'can, to know how'],
+        ['知道', 'zhī dào', 'to know'], ['觉得', 'jué de', 'to feel or think'],
+        ['做', 'zuò', 'to do or make'], ['用', 'yòng', 'to use'], ['给', 'gěi', 'to give'],
+        ['找', 'zhǎo', 'to look for'], ['等', 'děng', 'to wait'],
+        ['帮助', 'bāng zhù', 'to help']
+      ]),
+      mk('adverbs', 'Adverbs', 'How much and how often', [
+        ['太', 'tài', 'too'], ['非常', 'fēi cháng', 'extremely'],
+        ['已经', 'yǐ jīng', 'already'], ['还', 'hái', 'still'], ['再', 'zài', 'again'],
+        ['一起', 'yī qǐ', 'together'], ['一定', 'yī dìng', 'certainly'],
+        ['马上', 'mǎ shàng', 'immediately'], ['慢慢', 'màn màn', 'slowly'],
+        ['常常', 'cháng cháng', 'often']
+      ]),
+      mk('nature2', 'Nature', 'Outdoors', [
+        ['海', 'hǎi', 'sea'], ['森林', 'sēn lín', 'forest'], ['花', 'huā', 'flower'],
+        ['草', 'cǎo', 'grass'], ['树', 'shù', 'tree'], ['湖', 'hú', 'lake'],
+        ['岛', 'dǎo', 'island'], ['云', 'yún', 'cloud'],
+        ['太阳', 'tài yáng', 'sun'], ['月亮', 'yuè liang', 'moon']
+      ]),
+      mk('colors2', 'More colors', 'The rest of the palette', [
+        ['紫色', 'zǐ sè', 'purple'], ['灰色', 'huī sè', 'grey'],
+        ['粉色', 'fěn sè', 'pink'], ['橙色', 'chéng sè', 'orange'],
+        ['棕色', 'zōng sè', 'brown'], ['金色', 'jīn sè', 'gold']
+      ]),
+      mk('phrases2', 'Useful phrases: more', 'Everyday sentences', [
+        ['请问', 'qǐng wèn', 'excuse me, may I ask'],
+        ['太贵了', 'tài guì le', 'too expensive'],
+        ['可以吗', 'kě yǐ ma', 'is that okay?'],
+        ['请再说一遍', 'qǐng zài shuō yī biàn', 'please say that again'],
+        ['你会说英语吗', 'nǐ huì shuō yīng yǔ ma', 'do you speak English?'],
+        ['我饿了', 'wǒ è le', 'I am hungry'],
+        ['我渴了', 'wǒ kě le', 'I am thirsty'],
+        ['救命', 'jiù mìng', 'help!']
       ])
     ]
   },
@@ -462,6 +826,152 @@ const langs = {
         ['고양이', 'goyangi', 'cat'], ['개', 'gae', 'dog'], ['새', 'sae', 'bird'],
         ['말', 'mal', 'horse'], ['소', 'so', 'cow'], ['나무', 'namu', 'tree'],
         ['꽃', 'kkot', 'flower'], ['바다', 'bada', 'sea']
+      ]),
+      mk('hangul4', 'Hangul: compound vowels', 'Two strokes, one sound', [
+        ['ㅐ', 'ae', 'ae'], ['ㅔ', 'e', 'e'], ['ㅚ', 'oe', 'oe'], ['ㅟ', 'wi', 'wi'],
+        ['ㅢ', 'ui', 'ui'], ['ㅘ', 'wa', 'wa'], ['ㅝ', 'wo', 'wo'], ['ㅙ', 'wae', 'wae'],
+        ['ㅞ', 'we', 'we'], ['ㅒ', 'yae', 'yae']
+      ]),
+      mk('hangul5', 'Hangul: double and final', 'Tensed sounds and batchim', [
+        ['ㄲ', 'kk', 'tensed k'], ['ㄸ', 'tt', 'tensed t'], ['ㅃ', 'pp', 'tensed p'],
+        ['ㅆ', 'ss', 'tensed s'], ['ㅉ', 'jj', 'tensed j'],
+        ['받침', 'batchim', 'final consonant position'],
+        ['겹받침', 'gyeopbatchim', 'double final consonant'],
+        ['이중모음', 'ijung moeum', 'diphthong']
+      ]),
+      mk('reading', 'Reading syllables', 'Whole blocks, not letters', [
+        ['국', 'guk', 'soup'], ['밥', 'bap', 'rice'], ['집', 'jip', 'house'],
+        ['물', 'mul', 'water'], ['사람', 'saram', 'person'], ['한국', 'hanguk', 'Korea'],
+        ['서울', 'seoul', 'Seoul'], ['학교', 'hakgyo', 'school'],
+        ['친구', 'chingu', 'friend'], ['음식', 'eumsik', 'food']
+      ]),
+      mk('particles', 'Particles', 'The glue between words', [
+        ['은/는', 'eun/neun', 'topic marker'], ['이/가', 'i/ga', 'subject marker'],
+        ['을/를', 'eul/reul', 'object marker'], ['에', 'e', 'to or at'],
+        ['에서', 'eseo', 'from or at'], ['의', 'ui', 'possessive marker'],
+        ['도', 'do', 'also'], ['와/과', 'wa/gwa', 'and or with'],
+        ['로/으로', 'ro/euro', 'towards or by means of'], ['만', 'man', 'only']
+      ]),
+      mk('endings', 'Sentence endings', 'Polite and connecting forms', [
+        ['아요/어요', 'ayo/eoyo', 'polite ending'], ['습니다', 'seumnida', 'formal ending'],
+        ['고', 'go', 'and, joining two verbs'], ['지만', 'jiman', 'but'],
+        ['서', 'seo', 'because'], ['면', 'myeon', 'if'],
+        ['겠습니다', 'getseumnida', 'will, politely'], ['세요', 'seyo', 'please do'],
+        ['지요', 'jiyo', 'right?'], ['나요', 'nayo', 'polite question']
+      ]),
+      mk('verbs2', 'More verbs', 'Buying, walking and laughing', [
+        ['사다', 'sada', 'to buy'], ['팔다', 'palda', 'to sell'], ['주다', 'juda', 'to give'],
+        ['받다', 'batda', 'to receive'], ['만들다', 'mandeulda', 'to make'],
+        ['타다', 'tada', 'to ride'], ['걷다', 'geotda', 'to walk'],
+        ['달리다', 'dallida', 'to run'], ['웃다', 'utda', 'to laugh'],
+        ['울다', 'ulda', 'to cry']
+      ]),
+      mk('verbs3', 'Everyday verbs', '하는 verbs and daily life', [
+        ['일하다', 'ilhada', 'to work'], ['공부하다', 'gongbuhada', 'to study'],
+        ['운동하다', 'undonghada', 'to exercise'], ['요리하다', 'yorihada', 'to cook'],
+        ['청소하다', 'cheongsohada', 'to clean'],
+        ['빨래하다', 'ppallaehada', 'to do laundry'],
+        ['전화하다', 'jeonhwahada', 'to phone'], ['기다리다', 'gidarida', 'to wait'],
+        ['만나다', 'mannada', 'to meet'], ['도와주다', 'dowajuda', 'to help']
+      ]),
+      mk('counters', 'Counting with counters', '개, 명, 시 and 번', [
+        ['한 개', 'han gae', 'one thing'], ['두 개', 'du gae', 'two things'],
+        ['세 개', 'se gae', 'three things'], ['한 명', 'han myeong', 'one person'],
+        ['두 명', 'du myeong', 'two people'], ['세 명', 'se myeong', 'three people'],
+        ['한 시', 'han si', 'one o clock'], ['두 시', 'du si', 'two o clock'],
+        ['한 번', 'han beon', 'once'], ['두 번', 'du beon', 'twice']
+      ]),
+      mk('time2', 'Days and months', 'The rest of the calendar', [
+        ['화요일', 'hwayoil', 'Tuesday'], ['수요일', 'suyoil', 'Wednesday'],
+        ['목요일', 'mogyoil', 'Thursday'], ['금요일', 'geumyoil', 'Friday'],
+        ['토요일', 'toyoil', 'Saturday'], ['일월', 'irwol', 'January'],
+        ['이월', 'iwol', 'February'], ['삼월', 'samwol', 'March'],
+        ['유월', 'yuwol', 'June'], ['시월', 'siwol', 'October'],
+        ['십이월', 'sibiwol', 'December']
+      ]),
+      mk('classroom', 'Classroom', 'Study and stationery', [
+        ['선생님', 'seonsaengnim', 'teacher'], ['학생', 'haksaeng', 'student'],
+        ['책', 'chaek', 'book'], ['연필', 'yeonpil', 'pencil'],
+        ['공책', 'gongchaek', 'notebook'], ['책상', 'chaeksang', 'desk'],
+        ['의자', 'uija', 'chair'], ['컴퓨터', 'keompyuteo', 'computer'],
+        ['휴대폰', 'hyudaepon', 'mobile phone'], ['교실', 'gyosil', 'classroom']
+      ]),
+      mk('house', 'House and home', 'Rooms and furniture', [
+        ['방', 'bang', 'room'], ['문', 'mun', 'door'], ['창문', 'changmun', 'window'],
+        ['부엌', 'bueok', 'kitchen'], ['침대', 'chimdae', 'bed'],
+        ['탁자', 'takja', 'table'], ['열쇠', 'yeolsoe', 'key'],
+        ['화장실', 'hwajangsil', 'toilet'], ['정원', 'jeongwon', 'garden'],
+        ['거실', 'geosil', 'living room']
+      ]),
+      mk('transport', 'Travel and transport', 'Getting around', [
+        ['차', 'cha', 'car'], ['기차', 'gicha', 'train'], ['버스', 'beoseu', 'bus'],
+        ['비행기', 'bihaenggi', 'plane'], ['자전거', 'jajeongeo', 'bicycle'],
+        ['지하철', 'jihacheol', 'subway'], ['표', 'pyo', 'ticket'],
+        ['여권', 'yeogwon', 'passport'], ['짐', 'jim', 'luggage'],
+        ['지도', 'jido', 'map']
+      ]),
+      mk('work', 'Work and money', 'The office and pay', [
+        ['일', 'il', 'work'], ['회사', 'hoesa', 'company'], ['사장', 'sajang', 'boss'],
+        ['동료', 'dongnyo', 'colleague'], ['회의', 'hoeui', 'meeting'],
+        ['이메일', 'imeil', 'email'], ['월급', 'wolgeup', 'salary'],
+        ['야근', 'yageun', 'overtime'], ['휴가', 'hyuga', 'holiday'],
+        ['계약', 'gyeyak', 'contract']
+      ]),
+      mk('clothes', 'Clothes', 'What you wear', [
+        ['옷', 'ot', 'clothes'], ['셔츠', 'syeocheu', 'shirt'],
+        ['바지', 'baji', 'trousers'], ['신발', 'sinbal', 'shoes'],
+        ['모자', 'moja', 'hat'], ['코트', 'koteu', 'coat'],
+        ['치마', 'chima', 'skirt'], ['양말', 'yangmal', 'socks']
+      ]),
+      mk('feelings', 'Feelings', 'Saying how you feel', [
+        ['기쁘다', 'gippeuda', 'happy'], ['슬프다', 'seulpeuda', 'sad'],
+        ['피곤하다', 'pigonhada', 'tired'], ['화나다', 'hwanada', 'angry'],
+        ['무섭다', 'museopda', 'scary'], ['바쁘다', 'bappeuda', 'busy'],
+        ['졸리다', 'jollida', 'sleepy'], ['배고프다', 'baegopeuda', 'hungry'],
+        ['목마르다', 'mongmareuda', 'thirsty'], ['편하다', 'pyeonhada', 'comfortable']
+      ]),
+      mk('restaurant', 'At the restaurant', 'Ordering and paying', [
+        ['메뉴', 'menyu', 'menu'], ['주문', 'jumun', 'order'],
+        ['계산', 'gyesan', 'the bill'], ['젓가락', 'jeotgarak', 'chopsticks'],
+        ['컵', 'keop', 'cup'], ['숟가락', 'sutgarak', 'spoon'],
+        ['포크', 'pokeu', 'fork'], ['칼', 'kal', 'knife'], ['맛', 'mat', 'taste'],
+        ['반찬', 'banchan', 'side dish']
+      ]),
+      mk('subjects', 'School subjects', 'What you study', [
+        ['한국어', 'hangugeo', 'Korean'], ['영어', 'yeongeo', 'English'],
+        ['수학', 'suhak', 'maths'], ['과학', 'gwahak', 'science'],
+        ['역사', 'yeoksa', 'history'], ['음악', 'eumak', 'music'],
+        ['미술', 'misul', 'art'], ['체육', 'cheyuk', 'PE'],
+        ['숙제', 'sukje', 'homework'], ['시험', 'siheom', 'exam']
+      ]),
+      mk('adverbs', 'Adverbs', 'How much and how often', [
+        ['아주', 'aju', 'very'], ['너무', 'neomu', 'too'], ['많이', 'mani', 'a lot'],
+        ['조금', 'jogeum', 'a little'], ['항상', 'hangsang', 'always'],
+        ['자주', 'jaju', 'often'], ['가끔', 'gakkeum', 'sometimes'],
+        ['벌써', 'beolsseo', 'already'], ['아직', 'ajik', 'yet'], ['곧', 'got', 'soon']
+      ]),
+      mk('phrases2', 'Everyday phrases', 'Meeting and good wishes', [
+        ['처음 뵙겠습니다', 'cheoeum boepgetseumnida', 'nice to meet you'],
+        ['실례합니다', 'sillyehamnida', 'excuse me'],
+        ['다시 말해 주세요', 'dasi malhae juseyo', 'please say that again'],
+        ['영어 할 줄 아세요', 'yeongeo hal jul aseyo', 'do you speak English?'],
+        ['배고파요', 'baegopayo', 'I am hungry'],
+        ['목말라요', 'mongmallayo', 'I am thirsty'],
+        ['축하합니다', 'chukhahamnida', 'congratulations'],
+        ['잘 가세요', 'jal gaseyo', 'goodbye to someone leaving']
+      ]),
+      mk('hanja7', 'Hanja: nature 2', 'With Korean readings', [
+        ['空', 'gong', 'sky', '공'], ['海', 'hae', 'sea', '해'],
+        ['江', 'gang', 'river', '강'], ['石', 'seok', 'stone', '석'],
+        ['花', 'hwa', 'flower', '화'], ['草', 'cho', 'grass', '초'],
+        ['林', 'rim', 'forest', '림'], ['島', 'do', 'island', '도']
+      ]),
+      mk('hanja8', 'Hanja: verbs', 'With Korean readings', [
+        ['見', 'gyeon', 'to see', '견'], ['食', 'sik', 'to eat', '식'],
+        ['飲', 'eum', 'to drink', '음'], ['行', 'haeng', 'to go', '행'],
+        ['來', 'rae', 'to come', '래'], ['買', 'mae', 'to buy', '매'],
+        ['賣', 'mae', 'to sell', '매'], ['讀', 'dok', 'to read', '독'],
+        ['寫', 'sa', 'to write', '사'], ['語', 'eo', 'language', '어']
       ])
     ]
   },
@@ -591,6 +1101,58 @@ const langs = {
         ['.match()', 'find matches'], ['.replace()', 'replace with a regex'],
         ['\\d', 'a digit'], ['\\w', 'a word character'],
         ['/^...$/', 'anchor the whole string'], ['g flag', 'find every match']
+      ]),
+      mkc('promises', 'Promises in depth', 'Combinators and cleanup', [
+        ['.finally()', 'run code after success or failure'],
+        ['Promise.all()', 'fail fast when any promise rejects'],
+        ['Promise.allSettled()', 'wait for every promise, success or not'],
+        ['Promise.race()', 'settle with the first result'],
+        ['Promise.any()', 'settle with the first success'],
+        ['Promise.resolve()', 'wrap a value as a resolved promise'],
+        ['Promise.reject()', 'create an already rejected promise'],
+        ['async function', 'always returns a promise']
+      ]),
+      mkc('generators', 'Generators', 'Functions that pause', [
+        ['function*', 'declare a generator function'], ['yield', 'pause and produce a value'],
+        ['yield*', 'delegate to another iterable'], ['.next()', 'advance the generator'],
+        ['.return()', 'finish the generator early'], ['for await', 'loop over async values'],
+        ['Symbol.iterator', 'makes an object loopable'], ['iterable', 'anything a for of loop accepts']
+      ]),
+      mkc('web', 'Browser APIs', 'Beyond the DOM', [
+        ['fetch()', 'make an HTTP request'], ['URL', 'parse and build addresses'],
+        ['URLSearchParams', 'read and build query strings'],
+        ['AbortController', 'cancel a fetch or listener'],
+        ['FormData', 'send form fields and files'],
+        ['WebSocket', 'a two way live connection'],
+        ['requestAnimationFrame()', 'run before the next paint'],
+        ['history.pushState()', 'change the URL without reloading']
+      ]),
+      mkc('testing', 'Testing', 'Proving the code works', [
+        ['describe()', 'group related tests'], ['it()', 'one test case'],
+        ['expect()', 'wrap a value for an assertion'],
+        ['toBe()', 'strict equality matcher'], ['toEqual()', 'deep equality matcher'],
+        ['beforeEach()', 'run setup before every test'],
+        ['mock', 'a fake replacement'], ['coverage', 'how much code the tests run']
+      ]),
+      mkc('performance', 'Performance', 'Keeping the page quick', [
+        ['debounce', 'wait until calls stop before running'],
+        ['throttle', 'run at most once per interval'],
+        ['memoization', 'cache a function result'],
+        ['lazy loading', 'load only what is needed'],
+        ['batching', 'group updates into one render'],
+        ['requestIdleCallback()', 'run work when the browser is free'],
+        ['memory leak', 'memory kept alive by accident'],
+        ['garbage collection', 'the engine freeing unused memory']
+      ]),
+      mkc('security', 'Security basics', 'Common web holes', [
+        ['XSS', 'injecting script into a page'],
+        ['CSRF', 'making a browser send a trusted request'],
+        ['sanitising', 'cleaning input before using it'],
+        ['CORS', 'rules for cross origin requests'],
+        ['CSP', 'a policy listing allowed sources'],
+        ['HTTPS', 'encrypted HTTP'],
+        ['same-origin policy', 'scripts stay within their origin'],
+        ['httpOnly cookie', 'a cookie hidden from JavaScript']
       ])
     ]
   },
@@ -690,6 +1252,49 @@ const langs = {
         ['json.loads()', 'text to object'], ['json.dump()', 'write JSON to a file'],
         ['json.load()', 'read JSON from a file'], ['indent=2', 'pretty print the JSON'],
         ['dict', 'JSON objects map to dicts'], ['None', 'becomes null in JSON']
+      ]),
+      mkc('async', 'Async Python', 'Work that waits', [
+        ['async def', 'declare a coroutine'], ['await', 'pause until a coroutine finishes'],
+        ['asyncio.run()', 'start the event loop'],
+        ['asyncio.gather()', 'run several coroutines together'],
+        ['asyncio.sleep()', 'async pause'], ['asyncio.create_task()', 'schedule a coroutine'],
+        ['async for', 'loop over an async iterator'], ['event loop', 'the scheduler for async work']
+      ]),
+      mkc('typing', 'Type hints', 'Saying what the types are', [
+        ['x: int', 'a variable hint'], ['-> str', 'the return type hint'],
+        ['Optional[int]', 'an int or None'], ['list[int]', 'a list of ints'],
+        ['Union[int, str]', 'one type or the other'], ['dict[str, int]', 'a dict with named types'],
+        ['Any', 'any type at all'], ['mypy', 'a static type checker']
+      ]),
+      mkc('testing', 'Testing', 'Proving the code works', [
+        ['pytest', 'the common test runner'],
+        ['def test_x()', 'pytest discovers this as a test'],
+        ['assert', 'fails the test when false'],
+        ['pytest.fixture', 'reusable setup for tests'],
+        ['parametrize', 'run one test with many inputs'],
+        ['mock', 'a fake replacement'], ['coverage', 'how much code the tests run'],
+        ['setUp()', 'unittest setup method']
+      ]),
+      mkc('packaging', 'Packaging', 'Sharing Python code', [
+        ['pip', 'install packages'], ['venv', 'an isolated environment'],
+        ['requirements.txt', 'the list of dependencies'],
+        ['pyproject.toml', 'modern project metadata'],
+        ['__init__.py', 'marks a package folder'],
+        ['import x', 'use code from a package'],
+        ['wheel', 'a built package file'], ['entry point', 'a command the package installs']
+      ]),
+      mkc('stdlib', 'Standard library', 'Batteries included', [
+        ['collections', 'Counter, deque and defaultdict'],
+        ['itertools', 'loops that build loops'], ['functools', 'lru_cache and partial'],
+        ['statistics', 'mean, median and more'], ['random', 'random numbers and choices'],
+        ['decimal', 'exact decimal arithmetic'], ['hashlib', 'hashing text'],
+        ['subprocess', 'run another program']
+      ]),
+      mkc('data', 'Data with pandas', 'Tables in code', [
+        ['DataFrame', 'a table of data'], ['Series', 'one column of data'],
+        ['read_csv()', 'load a CSV file'], ['head()', 'show the first rows'],
+        ['groupby()', 'split rows into groups'], ['merge()', 'join two tables'],
+        ['fillna()', 'replace missing values'], ['to_dict()', 'turn rows into a dict']
       ])
     ]
   },
@@ -779,6 +1384,161 @@ const langs = {
       mk('animals', 'Animals', 'Creatures', [
         ['perro', 'PEH-rroh', 'dog'], ['gato', 'GAH-toh', 'cat'], ['pájaro', 'PAH-hah-roh', 'bird'],
         ['caballo', 'kah-BAH-yoh', 'horse'], ['pez', 'pehs', 'fish'], ['vaca', 'BAH-kah', 'cow']
+      ]),
+      mk('greet2', 'More greetings', 'Courtesy in everyday talk', [
+        ['buenas', 'BWEH-nahs', 'hello (casual)'], ['¿qué tal?', 'keh TAHL', 'how are you?'],
+        ['mucho gusto', 'MOO-choh GOOS-toh', 'pleased to meet you'],
+        ['encantado', 'ehn-kahn-TAH-doh', 'delighted'],
+        ['hasta luego', 'AHS-tah LWEH-goh', 'see you later'],
+        ['hasta mañana', 'AHS-tah mah-NYAH-nah', 'see you tomorrow'],
+        ['nos vemos', 'nohs BEH-mohs', 'see you'],
+        ['perdone', 'pehr-DOH-neh', 'excuse me (formal)'],
+        ['con permiso', 'kohn PEHR-mee-soh', 'excuse me (passing)'],
+        ['lo siento', 'loh SYEHN-toh', 'I am sorry']
+      ]),
+      mk('present', 'Present tense', 'Regular verbs', [
+        ['hablo', 'AH-bloh', 'I speak'], ['hablas', 'AH-blahs', 'you speak'],
+        ['habla', 'AH-blah', 'he or she speaks'], ['hablamos', 'ah-BLAH-mohs', 'we speak'],
+        ['hablan', 'AH-blahn', 'they speak'], ['como', 'KOH-moh', 'I eat'],
+        ['comes', 'KOH-mehs', 'you eat'], ['vive', 'BEE-beh', 'he or she lives'],
+        ['vivimos', 'bee-BEE-mohs', 'we live'], ['trabajan', 'trah-BAH-hahn', 'they work']
+      ]),
+      mk('past', 'Past tense', 'Regular preterite and two irregulars', [
+        ['hablé', 'ah-BLEH', 'I spoke'], ['hablaste', 'ah-BLAHS-teh', 'you spoke'],
+        ['habló', 'ah-BLOH', 'he or she spoke'], ['comí', 'koh-MEE', 'I ate'],
+        ['comiste', 'koh-MEES-teh', 'you ate'], ['viví', 'bee-BEE', 'I lived'],
+        ['fui', 'fwee', 'I went'], ['fue', 'fweh', 'he or she went'],
+        ['dijeron', 'dee-HEH-rohn', 'they said'], ['hicimos', 'ee-SEE-mohs', 'we did']
+      ]),
+      mk('serestar', 'Ser and estar', 'Two ways to say to be', [
+        ['soy', 'soy', 'I am (identity)'], ['eres', 'EH-rehs', 'you are (identity)'],
+        ['es', 'ehs', 'he or she is (identity)'], ['somos', 'SOH-mohs', 'we are (identity)'],
+        ['estoy', 'ehs-TOY', 'I am (state or place)'],
+        ['estás', 'ehs-TAHS', 'you are (state or place)'],
+        ['está', 'ehs-TAH', 'he or she is (state or place)'],
+        ['están', 'ehs-TAHN', 'they are (state or place)'],
+        ['estaba', 'ehs-TAH-bah', 'I or he was (state)'],
+        ['estuvimos', 'ehs-too-BEE-mohs', 'we were (state)']
+      ]),
+      mk('pron', 'Pronouns', 'Who is doing what', [
+        ['yo', 'yoh', 'I'], ['tú', 'too', 'you'], ['él', 'ehl', 'he'], ['ella', 'EH-yah', 'she'],
+        ['nosotros', 'noh-SOH-trohs', 'we'], ['vosotros', 'boh-SOH-trohs', 'you all (Spain)'],
+        ['ellos', 'EH-yohs', 'they'], ['ellas', 'EH-yahs', 'they (feminine)'],
+        ['usted', 'oos-TEHD', 'you (formal)'], ['ustedes', 'oos-TEH-dehs', 'you all']
+      ]),
+      mk('articles', 'Articles and gender', 'The, a and some', [
+        ['el', 'ehl', 'the (masculine)'], ['la', 'lah', 'the (feminine)'],
+        ['los', 'lohs', 'the (masculine plural)'], ['las', 'lahs', 'the (feminine plural)'],
+        ['un', 'oon', 'a (masculine)'], ['una', 'OO-nah', 'a (feminine)'],
+        ['unos', 'OO-nohs', 'some (masculine)'], ['unas', 'OO-nahs', 'some (feminine)']
+      ]),
+      mk('prep', 'Prepositions', 'Small words that place things', [
+        ['en', 'ehn', 'in or on'], ['con', 'kohn', 'with'], ['sin', 'seen', 'without'],
+        ['por', 'pohr', 'through, by or for'], ['para', 'PAH-rah', 'for or in order to'],
+        ['de', 'deh', 'of or from'], ['a', 'ah', 'to or at'], ['entre', 'EHN-treh', 'between'],
+        ['sobre', 'SOH-breh', 'on or about'], ['bajo', 'BAH-hoh', 'under']
+      ]),
+      mk('house', 'House and home', 'Rooms and furniture', [
+        ['puerta', 'PWEHR-tah', 'door'], ['ventana', 'behn-TAH-nah', 'window'],
+        ['cocina', 'koh-SEE-nah', 'kitchen'], ['baño', 'BAH-nyoh', 'bathroom'],
+        ['cama', 'KAH-mah', 'bed'], ['mesa', 'MEH-sah', 'table'], ['silla', 'SEE-yah', 'chair'],
+        ['llave', 'YAH-beh', 'key'], ['jardín', 'har-DEEN', 'garden'],
+        ['salón', 'sah-LOHN', 'living room']
+      ]),
+      mk('school', 'School and work', 'Study and the office', [
+        ['escuela', 'ehs-KWEH-lah', 'school'], ['clase', 'KLAH-seh', 'class'],
+        ['maestro', 'mah-EHS-troh', 'teacher'], ['estudiante', 'ehs-too-DYAHN-teh', 'student'],
+        ['cuaderno', 'kwah-DEHR-noh', 'notebook'], ['tarea', 'tah-REH-ah', 'homework'],
+        ['oficina', 'oh-fee-SEE-nah', 'office'], ['jefe', 'HEH-feh', 'boss'],
+        ['compañero', 'kohm-pah-NYEH-roh', 'colleague'], ['sueldo', 'SWEHL-doh', 'salary']
+      ]),
+      mk('money', 'Shopping and money', 'Paying for things', [
+        ['dinero', 'dee-NEH-roh', 'money'], ['precio', 'PREH-syoh', 'price'],
+        ['caro', 'KAH-roh', 'expensive'], ['barato', 'bah-RAH-toh', 'cheap'],
+        ['comprar', 'kohm-PRAR', 'to buy'], ['pagar', 'pah-GAR', 'to pay'],
+        ['tarjeta', 'tar-HEH-tah', 'card'], ['efectivo', 'eh-fehk-TEE-boh', 'cash'],
+        ['mercado', 'mehr-KAH-doh', 'market'], ['descuento', 'dehs-KWEHN-toh', 'discount']
+      ]),
+      mk('transport', 'Getting around', 'Travel and transport', [
+        ['coche', 'KOH-cheh', 'car'], ['tren', 'trehn', 'train'],
+        ['autobús', 'ow-toh-BOOS', 'bus'], ['avión', 'ah-BYOHN', 'plane'],
+        ['bicicleta', 'bee-see-KLEH-tah', 'bicycle'], ['metro', 'MEH-troh', 'metro'],
+        ['billete', 'bee-YEH-teh', 'ticket'], ['maleta', 'mah-LEH-tah', 'suitcase'],
+        ['viaje', 'BYAH-heh', 'trip'], ['mapa', 'MAH-pah', 'map']
+      ]),
+      mk('months', 'Days and months', 'The rest of the calendar', [
+        ['martes', 'MAR-tehs', 'Tuesday'], ['miércoles', 'MYEHR-koh-lehs', 'Wednesday'],
+        ['jueves', 'HWEH-behs', 'Thursday'], ['viernes', 'BYEHR-nehs', 'Friday'],
+        ['sábado', 'SAH-bah-doh', 'Saturday'], ['febrero', 'feh-BREH-roh', 'February'],
+        ['marzo', 'MAR-soh', 'March'], ['abril', 'ah-BREEL', 'April'],
+        ['mayo', 'MAH-yoh', 'May'], ['junio', 'HOO-nyoh', 'June']
+      ]),
+      mk('num3', 'Numbers: bigger', 'Hundreds and ordinals', [
+        ['doscientos', 'dohs-SYEHN-tohs', 'two hundred'],
+        ['trescientos', 'trehs-SYEHN-tohs', 'three hundred'],
+        ['quinientos', 'kee-NYEHN-tohs', 'five hundred'],
+        ['millón', 'mee-YOHN', 'million'], ['primero', 'pree-MEH-roh', 'first'],
+        ['segundo', 'seh-GOON-doh', 'second'], ['tercero', 'tehr-SEH-roh', 'third'],
+        ['último', 'OOL-tee-moh', 'last']
+      ]),
+      mk('questions', 'Question phrases', 'Ask your way around', [
+        ['¿cómo se dice?', 'KOH-moh seh DEE-seh', 'how do you say it?'],
+        ['¿qué significa?', 'keh seeg-NEE-fee-kah', 'what does it mean?'],
+        ['¿puede repetir?', 'PWEH-deh reh-peh-TEER', 'can you repeat?'],
+        ['¿habla inglés?', 'AH-blah een-GLEHS', 'do you speak English?'],
+        ['¿a qué hora?', 'ah keh OH-rah', 'at what time?'],
+        ['¿cuántos años tienes?', 'KWAHN-tohs AH-nyohs TYEH-nehs', 'how old are you?'],
+        ['¿de dónde eres?', 'deh DOHN-deh EH-rehs', 'where are you from?'],
+        ['¿por qué no?', 'por keh noh', 'why not?'],
+        ['¿qué hora es?', 'keh OH-rah ehs', 'what time is it?'],
+        ['¿me puede ayudar?', 'meh PWEH-deh ah-yoo-DAR', 'can you help me?']
+      ]),
+      mk('emotions', 'Feelings', 'How you feel', [
+        ['feliz', 'feh-LEES', 'happy'], ['triste', 'TREES-teh', 'sad'],
+        ['cansado', 'kahn-SAH-doh', 'tired'], ['enfadado', 'ehn-fah-DAH-doh', 'angry'],
+        ['nervioso', 'nehr-BYOH-soh', 'nervous'], ['aburrido', 'ah-boo-RREE-doh', 'bored'],
+        ['tranquilo', 'trahn-KEE-loh', 'calm'], ['orgulloso', 'ohr-goo-YOH-soh', 'proud'],
+        ['asustado', 'ah-soos-TAH-doh', 'scared'], ['sorprendido', 'sohr-prehn-DEE-doh', 'surprised']
+      ]),
+      mk('nature', 'Nature and seasons', 'Outdoors and weather', [
+        ['primavera', 'pree-mah-BEH-rah', 'spring'], ['otoño', 'oh-TOH-nyoh', 'autumn'],
+        ['invierno', 'een-BYEHR-noh', 'winter'], ['nube', 'NOO-beh', 'cloud'],
+        ['tormenta', 'tohr-MEHN-tah', 'storm'], ['niebla', 'NYEH-blah', 'fog'],
+        ['hielo', 'YEH-loh', 'ice'], ['calor', 'kah-LOHR', 'heat'],
+        ['flor', 'flohr', 'flower'], ['río', 'REE-oh', 'river'],
+        ['montaña', 'mohn-TAH-nyah', 'mountain']
+      ]),
+      mk('routine', 'Daily routine', 'A day in verbs', [
+        ['levantarse', 'leh-bahn-TAR-seh', 'to get up'],
+        ['ducharse', 'doo-CHAR-seh', 'to shower'],
+        ['desayunar', 'deh-sah-yoo-NAR', 'to have breakfast'],
+        ['almorzar', 'ahl-mohr-SAR', 'to have lunch'],
+        ['cenar', 'seh-NAR', 'to have dinner'],
+        ['acostarse', 'ah-kohs-TAR-seh', 'to go to bed'],
+        ['dormir', 'dohr-MEER', 'to sleep'],
+        ['despertarse', 'dehs-pehr-TAR-seh', 'to wake up'],
+        ['volver', 'bohl-BEHR', 'to return'],
+        ['trabajar', 'trah-bah-HAR', 'to work']
+      ]),
+      mk('tener', 'Expressions with tener', 'To be, said with to have', [
+        ['tengo hambre', 'TEHN-goh AHM-breh', 'I am hungry'],
+        ['tengo sed', 'TEHN-goh sehd', 'I am thirsty'],
+        ['tengo frío', 'TEHN-goh FREE-oh', 'I am cold'],
+        ['tengo calor', 'TEHN-goh kah-LOHR', 'I am hot'],
+        ['tengo sueño', 'TEHN-goh SWEH-nyoh', 'I am sleepy'],
+        ['tengo miedo', 'TEHN-goh MYEH-doh', 'I am afraid'],
+        ['tengo prisa', 'TEHN-goh PREE-sah', 'I am in a hurry'],
+        ['tengo razón', 'TEHN-goh rah-SOHN', 'I am right']
+      ]),
+      mk('falsefriends', 'False friends', 'Looks familiar, means something else', [
+        ['embarazada', 'ehm-bah-rah-SAH-dah', 'pregnant'],
+        ['actual', 'ahk-TWAHL', 'current'],
+        ['librería', 'lee-breh-REE-ah', 'bookshop'],
+        ['éxito', 'EHK-see-toh', 'success'],
+        ['asistir', 'ah-sees-TEER', 'to attend'],
+        ['largo', 'LAR-goh', 'long'],
+        ['vaso', 'BAH-soh', 'drinking glass'],
+        ['sopa', 'SOH-pah', 'soup']
       ])
     ]
   },
@@ -868,6 +1628,579 @@ const langs = {
       mk('animals', 'Animals', 'Creatures', [
         ['Hund', 'hoont', 'dog'], ['Katze', 'KAHT-seh', 'cat'], ['Vogel', 'FOH-gel', 'bird'],
         ['Pferd', 'pfairt', 'horse'], ['Fisch', 'fish', 'fish'], ['Kuh', 'koo', 'cow']
+      ]),
+      mk('cases', 'The four cases', 'Why der becomes den', [
+        ['Nominativ', '', 'the subject case: der Mann'],
+        ['Akkusativ', '', 'the direct object case: den Mann'],
+        ['Dativ', '', 'the indirect object case: dem Mann'],
+        ['Genitiv', '', 'the possessive case: des Mannes'],
+        ['der', '', 'masculine nominative article'],
+        ['den', '', 'masculine accusative article'],
+        ['dem', '', 'masculine dative article'],
+        ['des', '', 'masculine genitive article']
+      ]),
+      mk('pron', 'Pronouns', 'I, you, he and the rest', [
+        ['ich', '', 'I'], ['du', '', 'you (informal)'], ['er', '', 'he'], ['sie', '', 'she'],
+        ['es', '', 'it'], ['wir', '', 'we'], ['ihr', '', 'you all'], ['sie', '', 'they'],
+        ['Sie', '', 'you (formal)'], ['mich', '', 'me']
+      ]),
+      mk('verbpres', 'Present tense', 'Regular endings', [
+        ['mache', '', 'I do'], ['machst', '', 'you do'], ['macht', '', 'he does'],
+        ['machen', '', 'we do'], ['arbeite', '', 'I work'], ['arbeitest', '', 'you work'],
+        ['spielt', '', 'he plays'], ['lernt', '', 'she learns'],
+        ['wohne', '', 'I live'], ['kommen', '', 'we come']
+      ]),
+      mk('separable', 'Separable verbs', 'Prefixes that jump to the end', [
+        ['aufstehen', '', 'to get up'], ['einkaufen', '', 'to shop'],
+        ['anfangen', '', 'to begin'], ['mitkommen', '', 'to come along'],
+        ['fernsehen', '', 'to watch TV'], ['zumachen', '', 'to close'],
+        ['anrufen', '', 'to call'], ['einladen', '', 'to invite'],
+        ['aufräumen', '', 'to tidy up'], ['zurückkommen', '', 'to come back']
+      ]),
+      mk('modal', 'Modal verbs', 'Permission, duty and wish', [
+        ['können', '', 'can, to be able to'], ['müssen', '', 'must, to have to'],
+        ['wollen', '', 'to want'], ['sollen', '', 'should, ought to'],
+        ['dürfen', '', 'may, to be allowed to'], ['mögen', '', 'to like'],
+        ['möchte', '', 'would like'], ['kann', '', 'can (I or he)']
+      ]),
+      mk('past', 'Past and perfect', 'Saying what already happened', [
+        ['war', '', 'was'], ['hatte', '', 'had'], ['ging', '', 'went'], ['kam', '', 'came'],
+        ['sah', '', 'saw'], ['sagte', '', 'said'], ['bin gegangen', '', 'I have gone'],
+        ['habe gemacht', '', 'I have done'], ['hat gesehen', '', 'he has seen'],
+        ['sind gefahren', '', 'we have driven']
+      ]),
+      mk('num3', 'Numbers: big and ordinal', 'Hundreds and positions', [
+        ['zweihundert', '', 'two hundred'], ['dreihundert', '', 'three hundred'],
+        ['tausend', '', 'thousand'], ['Million', '', 'million'],
+        ['erste', '', 'first'], ['zweite', '', 'second'],
+        ['dritte', '', 'third'], ['letzte', '', 'last']
+      ]),
+      mk('school', 'School and work', 'Study and the office', [
+        ['Schule', 'SHOO-leh', 'school'], ['Lehrer', 'LAY-rehr', 'teacher'],
+        ['Schüler', 'SHUE-lehr', 'pupil'], ['Buch', 'bookh', 'book'],
+        ['Aufgabe', 'OWF-gah-beh', 'task'], ['Büro', 'bue-ROH', 'office'],
+        ['Arbeit', 'AR-bite', 'work'], ['Kollege', 'koh-LAY-geh', 'colleague'],
+        ['Chef', 'shef', 'boss'], ['Geld', 'gelt', 'money']
+      ]),
+      mk('house', 'House and home', 'Rooms and furniture', [
+        ['Haus', 'hows', 'house'], ['Tür', 'tuer', 'door'], ['Fenster', 'FEN-ster', 'window'],
+        ['Küche', 'KUE-kheh', 'kitchen'], ['Bad', 'baht', 'bathroom'], ['Bett', 'bet', 'bed'],
+        ['Tisch', 'tish', 'table'], ['Stuhl', 'shtool', 'chair'],
+        ['Schlüssel', 'SHLUE-sel', 'key'], ['Garten', 'GAR-ten', 'garden']
+      ]),
+      mk('transport', 'Travel and transport', 'Getting from here to there', [
+        ['Auto', 'OW-toh', 'car'], ['Zug', 'tsook', 'train'], ['Bus', 'boos', 'bus'],
+        ['Flugzeug', 'FLOOK-tsoyk', 'plane'], ['Fahrrad', 'FAHR-raht', 'bicycle'],
+        ['Bahnhof', 'BAHN-hohf', 'station'], ['Fahrkarte', 'FAHR-kar-teh', 'ticket'],
+        ['Reise', 'RYE-zeh', 'trip'], ['Koffer', 'KOF-fer', 'suitcase'],
+        ['Karte', 'KAR-teh', 'map or card']
+      ]),
+      mk('months', 'Days and months', 'The rest of the calendar', [
+        ['Dienstag', 'DEENS-tahk', 'Tuesday'], ['Mittwoch', 'MIT-vokh', 'Wednesday'],
+        ['Donnerstag', 'DON-ners-tahk', 'Thursday'], ['Freitag', 'FRY-tahk', 'Friday'],
+        ['Samstag', 'ZAHMS-tahk', 'Saturday'], ['Januar', 'YAH-noo-ar', 'January'],
+        ['Februar', 'FAY-broo-ar', 'February'], ['März', 'mairts', 'March'],
+        ['April', 'ah-PRIL', 'April'], ['Mai', 'my', 'May']
+      ]),
+      mk('prep', 'Prepositions', 'Small words that place things', [
+        ['in', 'in', 'in'], ['auf', 'owf', 'on'], ['unter', 'OON-ter', 'under'],
+        ['über', 'UE-ber', 'over or about'], ['mit', 'mit', 'with'],
+        ['ohne', 'OH-neh', 'without'], ['für', 'fuer', 'for'],
+        ['gegen', 'GAY-gen', 'against'], ['zwischen', 'TSVISH-en', 'between'],
+        ['nach', 'nahkh', 'after or to']
+      ]),
+      mk('food2', 'Food and meals', 'At the table', [
+        ['Frühstück', 'FRUE-shtuek', 'breakfast'],
+        ['Mittagessen', 'MIT-tahk-es-en', 'lunch'],
+        ['Abendessen', 'AH-bent-es-en', 'dinner'], ['Suppe', 'ZOOP-peh', 'soup'],
+        ['Käse', 'KAY-zeh', 'cheese'], ['Butter', 'BOOT-ter', 'butter'],
+        ['Zwiebel', 'TSVEE-bel', 'onion'], ['Kartoffel', 'kar-TOF-fel', 'potato'],
+        ['Gemüse', 'geh-MUE-zeh', 'vegetables'], ['Obst', 'ohpst', 'fruit']
+      ]),
+      mk('feelings', 'Feelings and health', 'How you feel', [
+        ['glücklich', 'GLUEK-likh', 'happy'], ['traurig', 'TROW-rikh', 'sad'],
+        ['müde', 'MUE-deh', 'tired'], ['wütend', 'VUE-tent', 'angry'],
+        ['nervös', 'ner-VUES', 'nervous'], ['ruhig', 'ROO-ikh', 'calm'],
+        ['krank', 'krahnk', 'ill'], ['gesund', 'geh-ZOONT', 'healthy'],
+        ['Hunger', 'HOONG-er', 'hunger'], ['Durst', 'doorst', 'thirst']
+      ]),
+      mk('plurals', 'Plurals', 'Die Häuser, die Kinder', [
+        ['die Häuser', 'dee HOY-zer', 'the houses'],
+        ['die Kinder', 'dee KIN-der', 'the children'],
+        ['die Frauen', 'dee FROW-en', 'the women'],
+        ['die Männer', 'dee MEN-ner', 'the men'],
+        ['die Bücher', 'dee BUE-kher', 'the books'],
+        ['die Autos', 'dee OW-tohs', 'the cars'],
+        ['die Städte', 'dee SHTET-teh', 'the cities'],
+        ['die Leute', 'dee LOY-teh', 'the people']
+      ]),
+      mk('falsefriends', 'False friends', 'Looks familiar, means something else', [
+        ['bekommen', '', 'to receive'], ['Gift', '', 'poison'], ['Chef', '', 'boss'],
+        ['Handy', '', 'mobile phone'], ['bald', '', 'soon'], ['See', '', 'lake'],
+        ['Mist', '', 'manure'], ['Rat', '', 'advice']
+      ])
+    ]
+  },
+
+  /* For people who already speak English: the terms of English grammar,
+     spelling and usage, each matched with a plain-language explanation. */
+  en: {
+    name: 'English', label: 'English', voice: 'en-US', sample: 'Hello',
+    units: [
+      mk('speech', 'Parts of speech', 'The jobs words do', [
+        ['noun', '', 'a person, place, thing or idea'], ['verb', '', 'an action or a state of being'],
+        ['adjective', '', 'describes a noun'], ['adverb', '', 'describes a verb, adjective or adverb'],
+        ['pronoun', '', 'stands in for a noun'], ['preposition', '', 'links a noun to time, place or direction'],
+        ['conjunction', '', 'joins words, phrases or clauses'],
+        ['determiner', '', 'introduces a noun: the, a, this, some'],
+        ['interjection', '', 'a sudden word: oh, wow, oops']
+      ]),
+      mk('nouns', 'Nouns', 'Types of naming words', [
+        ['common noun', '', 'a general name: city, dog, book'],
+        ['proper noun', '', 'a specific name, always capitalised: Paris'],
+        ['countable noun', '', 'has a plural: one book, two books'],
+        ['uncountable noun', '', 'no plural: water, advice, music'],
+        ['collective noun', '', 'names a group: team, flock, family'],
+        ['abstract noun', '', 'an idea or feeling: love, freedom'],
+        ['concrete noun', '', 'something you can touch: table, rain'],
+        ["possessive noun", '', "shows ownership with an apostrophe: Ana's"]
+      ]),
+      mk('verbs', 'Verbs', 'Action and helper words', [
+        ['main verb', '', 'carries the meaning of the sentence'],
+        ['auxiliary verb', '', 'helps the main verb: be, have, do'],
+        ['modal verb', '', 'shows possibility or duty: can, must'],
+        ['infinitive', '', 'the base form with to: to run'],
+        ['gerund', '', 'an -ing verb used as a noun: swimming'],
+        ['participle', '', 'verb form used with have or as an adjective'],
+        ['past tense', '', 'happened before now: walked'],
+        ['present tense', '', 'happens now or is always true'],
+        ['future tense', '', 'will happen: will walk'],
+        ['imperative', '', 'a command: sit down']
+      ]),
+      mk('pronouns', 'Pronouns', 'Words that stand in for nouns', [
+        ['subject pronoun', '', 'does the action: I, you, he, she'],
+        ['object pronoun', '', 'receives the action: me, him, us'],
+        ['possessive adjective', '', 'shows ownership before a noun: my, your'],
+        ['possessive pronoun', '', 'shows ownership alone: mine, yours'],
+        ['reflexive pronoun', '', 'refers back to the subject: myself'],
+        ['relative pronoun', '', 'starts a describing clause: who, which'],
+        ['demonstrative pronoun', '', 'points at something: this, those'],
+        ['interrogative pronoun', '', 'asks a question: who, what, which']
+      ]),
+      mk('adjectives', 'Adjectives', 'Describing words', [
+        ['comparative', '', 'compares two: bigger, more useful'],
+        ['superlative', '', 'compares three or more: biggest'],
+        ['irregular comparison', '', 'changes form: good, better, best'],
+        ['article', '', 'the, a or an before a noun'],
+        ['predicate adjective', '', 'comes after a linking verb: the sky is blue'],
+        ['order of adjectives', '', 'opinion before size before colour'],
+        ['proper adjective', '', 'made from a name: French, Victorian'],
+        ['compound adjective', '', 'joined with a hyphen: well-known']
+      ]),
+      mk('adverbs', 'Adverbs', 'How, when and where', [
+        ['adverb of manner', '', 'how: quickly, carefully'],
+        ['adverb of time', '', 'when: yesterday, soon'],
+        ['adverb of place', '', 'where: here, outside'],
+        ['adverb of frequency', '', 'how often: always, rarely'],
+        ['adverb of degree', '', 'how much: very, almost'],
+        ['conjunctive adverb', '', 'joins ideas across sentences: however'],
+        ['comparative adverb', '', 'compares with -er or more: faster'],
+        ['flat adverb', '', 'same form as the adjective: drive fast']
+      ]),
+      mk('sentence', 'Sentence parts', 'The pieces of a sentence', [
+        ['subject', '', 'who or what the sentence is about'],
+        ['predicate', '', 'the verb and what follows it'],
+        ['object', '', 'receives the action of the verb'],
+        ['indirect object', '', 'the person who receives the thing'],
+        ['complement', '', 'completes the meaning: she is a doctor'],
+        ['phrase', '', 'a group of words without a subject and verb'],
+        ['clause', '', 'a group of words with a subject and verb'],
+        ['independent clause', '', 'a clause that can stand alone'],
+        ['dependent clause', '', 'a clause that cannot stand alone'],
+        ['modifier', '', 'a word that adds detail to another']
+      ]),
+      mk('types', 'Sentence types', 'Four shapes, four jobs', [
+        ['simple sentence', '', 'one independent clause'],
+        ['compound sentence', '', 'two clauses joined by and, but or so'],
+        ['complex sentence', '', 'one main clause and one dependent clause'],
+        ['compound-complex sentence', '', 'two main clauses plus a dependent one'],
+        ['declarative sentence', '', 'a statement: the door is open'],
+        ['interrogative sentence', '', 'a question: where are you?'],
+        ['imperative sentence', '', 'a command: close the door'],
+        ['exclamatory sentence', '', 'a strong statement: what a day!']
+      ]),
+      mk('fragments', 'Fragments and run-ons', 'Fixing broken sentences', [
+        ['sentence fragment', '', 'missing a subject, verb or complete thought'],
+        ['run-on sentence', '', 'two sentences with no proper join'],
+        ['comma splice', '', 'two clauses joined by only a comma'],
+        ['fused sentence', '', 'two clauses with no punctuation at all'],
+        ['dangling modifier', '', 'describes a word that is not there'],
+        ['misplaced modifier', '', 'sits too far from the word it describes']
+      ]),
+      mk('punct', 'Punctuation', 'Marks that shape a sentence', [
+        ['full stop', '', 'ends a statement'],
+        ['comma', '', 'separates parts of a sentence'],
+        ['question mark', '', 'ends a direct question'],
+        ['exclamation mark', '', 'shows strong feeling'],
+        ['apostrophe', '', 'marks a contraction or a possessive'],
+        ['colon', '', 'introduces a list or an explanation'],
+        ['semicolon', '', 'joins two related clauses'],
+        ['hyphen', '', 'joins words: well-known'],
+        ['dash', '', 'adds a break or an afterthought'],
+        ['quotation marks', '', 'wrap the exact words someone said']
+      ]),
+      mk('tenses', 'Verb tenses', 'Ways to place an action in time', [
+        ['simple present', '', 'I walk every day'],
+        ['present continuous', '', 'I am walking now'],
+        ['present perfect', '', 'I have walked already'],
+        ['present perfect continuous', '', 'I have been walking for an hour'],
+        ['simple past', '', 'I walked yesterday'],
+        ['past continuous', '', 'I was walking when it rained'],
+        ['past perfect', '', 'I had walked before it rained'],
+        ['past perfect continuous', '', 'I had been walking for an hour'],
+        ['simple future', '', 'I will walk tomorrow'],
+        ['future perfect', '', 'I will have walked by then']
+      ]),
+      mk('agreement', 'Agreement', 'Making words match', [
+        ['subject-verb agreement', '', 'the verb matches the subject in number'],
+        ['singular subject', '', 'takes a singular verb: she runs'],
+        ['compound subject', '', 'joined by and, takes a plural verb'],
+        ['collective noun agreement', '', 'a group noun can take a singular verb'],
+        ['indefinite pronoun agreement', '', 'everyone and each take a singular verb'],
+        ['pronoun-antecedent agreement', '', 'a pronoun matches the noun it replaces'],
+        ['singular they', '', 'they for one person of unknown gender'],
+        ['inversion', '', 'verb before subject: here comes the bus']
+      ]),
+      mk('voice', 'Voice and mood', 'How the verb frames the action', [
+        ['active voice', '', 'the subject does the action'],
+        ['passive voice', '', 'the subject receives the action'],
+        ['indicative mood', '', 'states a fact or asks a question'],
+        ['imperative mood', '', 'gives a command'],
+        ['subjunctive mood', '', 'shows a wish or a hypothetical: if I were'],
+        ['conditional mood', '', 'depends on something else: I would go'],
+        ['direct speech', '', 'the exact words in quotation marks'],
+        ['reported speech', '', "someone's words retold without quotes"]
+      ]),
+      mk('conditionals', 'Conditionals', 'If sentences', [
+        ['zero conditional', '', 'always true: if you heat ice, it melts'],
+        ['first conditional', '', 'a real future possibility: if it rains, I will stay'],
+        ['second conditional', '', 'an unlikely present: if I were rich'],
+        ['third conditional', '', 'an imagined past: if I had known'],
+        ['mixed conditional', '', 'a past cause with a present result'],
+        ['unless', '', 'means if not']
+      ]),
+      mk('spelling', 'Spelling rules', 'Patterns worth knowing', [
+        ['i before e', '', 'believe, field - except after c'],
+        ['silent e', '', 'makes the vowel long: mad becomes made'],
+        ['dropping the e', '', 'make + ing becomes making'],
+        ['double the consonant', '', 'run + ing becomes running'],
+        ['y to i', '', 'carry + ed becomes carried'],
+        ['-s or -es', '', 'watch becomes watches after ch, sh, s, x'],
+        ['-ly', '', 'quick becomes quickly'],
+        ['-tion', '', 'act becomes action'],
+        ['-ful', '', 'care becomes careful, with one l'],
+        ['irregular plural', '', 'child becomes children']
+      ]),
+      mk('confusions', 'Tricky pairs', 'Words people mix up', [
+        ["it's", '', 'short for it is or it has'],
+        ['its', '', 'belonging to it'],
+        ["you're", '', 'short for you are'],
+        ['your', '', 'belonging to you'],
+        ["they're", '', 'short for they are'],
+        ['their', '', 'belonging to them'],
+        ['there', '', 'a place, or there is'],
+        ['whose', '', 'belonging to whom'],
+        ["who's", '', 'short for who is'],
+        ['fewer', '', 'for things you can count'],
+        ['less', '', 'for amounts you cannot count']
+      ]),
+      mk('register', 'Formal and informal', 'Choosing the right tone', [
+        ['contraction', '', "two words shortened: don't"],
+        ['phrasal verb', '', 'verb plus particle: give up'],
+        ['colloquial', '', 'everyday spoken wording'],
+        ['formal register', '', 'careful, impersonal language'],
+        ['informal register', '', 'relaxed language for friends'],
+        ['euphemism', '', 'a softer word for a harsh idea'],
+        ['cliche', '', 'an overused phrase'],
+        ['jargon', '', 'specialist words for one field']
+      ]),
+      mk('building', 'Word building', 'How words are made', [
+        ['prefix', '', 'added to the front: un- in unhappy'],
+        ['suffix', '', 'added to the end: -ness in kindness'],
+        ['root word', '', 'the base that carries the meaning'],
+        ['compound word', '', 'two words joined: sunflower'],
+        ['homophone', '', 'sounds the same, spelled differently'],
+        ['homonym', '', 'same spelling or sound, different meaning'],
+        ['synonym', '', 'a word with the same meaning'],
+        ['antonym', '', 'a word with the opposite meaning']
+      ]),
+      mk('irregular', 'Irregular verbs', 'The forms you have to learn', [
+        ['went', '', 'past tense of go'], ['gone', '', 'past participle of go'],
+        ['saw', '', 'past tense of see'], ['seen', '', 'past participle of see'],
+        ['took', '', 'past tense of take'], ['taken', '', 'past participle of take'],
+        ['wrote', '', 'past tense of write'], ['written', '', 'past participle of write'],
+        ['spoke', '', 'past tense of speak'], ['spoken', '', 'past participle of speak']
+      ]),
+      mk('verbforms', 'Verb forms', 'The shapes a verb can take', [
+        ['base form', '', 'the plain verb: walk'],
+        ['-ing form', '', 'walking, used for the continuous tenses'],
+        ['past form', '', 'walked, used for the simple past'],
+        ['past participle', '', 'walked, used with have and be'],
+        ['regular verb', '', 'takes -ed: walk, walked'],
+        ['irregular verb', '', 'changes form: go, went, gone'],
+        ['transitive verb', '', 'takes an object: I read a book'],
+        ['intransitive verb', '', 'takes no object: she sleeps'],
+        ['linking verb', '', 'joins a subject to a description: is, seems'],
+        ['helping verb', '', 'another name for an auxiliary verb']
+      ]),
+      mk('verbals', 'Verbals', 'Verb forms doing another job', [
+        ['gerund phrase', '', 'a gerund with its object: eating cake'],
+        ['infinitive phrase', '', 'to run fast, used as one unit'],
+        ['participial phrase', '', 'a participle with its object: tired of waiting'],
+        ['split infinitive', '', 'to boldly go, with an adverb inside'],
+        ['dangling participle', '', 'opens a sentence but names the wrong subject'],
+        ['absolute phrase', '', 'a noun plus a modifier: the work done'],
+        ['verbal', '', 'a verb form used as another part of speech'],
+        ['appositive', '', 'a noun that renames the one beside it']
+      ]),
+      mk('clauses', 'Clauses', 'Groups of words with a subject and verb', [
+        ['main clause', '', 'can stand alone as a sentence'],
+        ['subordinate clause', '', 'cannot stand alone: when it rained'],
+        ['noun clause', '', 'acts as a noun: what she said'],
+        ['adjective clause', '', 'describes a noun: the book that I read'],
+        ['adverb clause', '', 'gives time, reason or condition: because it rained'],
+        ['relative clause', '', 'starts with who, which or that'],
+        ['restrictive clause', '', 'cannot be left out without changing the meaning'],
+        ['non-restrictive clause', '', 'extra detail, set off with commas'],
+        ['elliptical clause', '', 'a clause with words left out: when ready'],
+        ['clause boundary', '', 'where one clause ends and another begins']
+      ]),
+      mk('parallelism', 'Parallelism', 'Keeping lists in step', [
+        ['parallel structure', '', 'items in a list share the same form'],
+        ['faulty parallelism', '', 'mixing forms: running, jumping, to swim'],
+        ['correlative conjunctions', '', 'either/or, neither/nor, not only/but also'],
+        ['parallel comparison', '', 'compare like with like: than I am'],
+        ['parallel list', '', 'every list item in the same form'],
+        ['tense consistency', '', 'keep one tense for events at the same time'],
+        ['parallel infinitive', '', 'to read and to write, not to read and writing'],
+        ['pronoun consistency', '', 'stay with you or one, not both']
+      ]),
+      mk('transitions', 'Transitions', 'Linking one idea to the next', [
+        ['however', '', 'introduces a contrast'],
+        ['therefore', '', 'introduces a result'],
+        ['moreover', '', 'adds a stronger point'],
+        ['nevertheless', '', 'concedes a point but keeps the claim'],
+        ['consequently', '', 'as a result'],
+        ['in contrast', '', 'shows a difference'],
+        ['for example', '', 'introduces an illustration'],
+        ['in conclusion', '', 'marks the end of the argument'],
+        ['meanwhile', '', 'at the same time'],
+        ['thus', '', 'in this way, or so'],
+        ['admittedly', '', 'grants a point before answering it'],
+        ['similarly', '', 'shows a likeness']
+      ]),
+      mk('essay', 'Essay structure', 'How an argument is built', [
+        ['thesis statement', '', 'the main claim of the piece'],
+        ['topic sentence', '', 'states the point of a paragraph'],
+        ['supporting evidence', '', 'facts or examples that back a claim'],
+        ['introduction', '', 'opens the piece and states the claim'],
+        ['body paragraph', '', 'develops one point with evidence'],
+        ['conclusion', '', 'closes the argument and looks outward'],
+        ['counterargument', '', 'the opposing view'],
+        ['rebuttal', '', 'the answer to a counterargument'],
+        ['outline', '', 'the plan of a piece before writing'],
+        ['transition sentence', '', 'links one paragraph to the next']
+      ]),
+      mk('paragraph', 'Paragraph craft', 'One idea, well developed', [
+        ['unity', '', 'everything in the paragraph serves one idea'],
+        ['coherence', '', 'sentences connect in a sensible order'],
+        ['cohesion', '', 'words and pronouns hold the text together'],
+        ['supporting sentence', '', 'adds evidence to a topic sentence'],
+        ['concluding sentence', '', 'closes the paragraph and points ahead'],
+        ['paragraph break', '', 'starts a new block for a new idea'],
+        ['signposting', '', 'words that say where the text is going'],
+        ['development', '', 'detail that turns a claim into an argument']
+      ]),
+      mk('argument', 'Argument and rhetoric', 'Persuading with reasons', [
+        ['claim', '', 'the statement being argued for'],
+        ['evidence', '', 'material that supports a claim'],
+        ['warrant', '', 'the reasoning that links evidence to claim'],
+        ['ethos', '', "an appeal based on the writer's character"],
+        ['pathos', '', 'an appeal to emotion'],
+        ['logos', '', 'an appeal to logic'],
+        ['logical fallacy', '', 'a flaw in reasoning'],
+        ['straw man', '', 'attacking a weaker version of the other view'],
+        ['ad hominem', '', 'attacking the person, not the argument'],
+        ['false dilemma', '', 'offering two options when more exist'],
+        ['slippery slope', '', 'claiming one step must lead to disaster'],
+        ['appeal to authority', '', 'trusting a name instead of evidence']
+      ]),
+      mk('editing', 'Editing and proofreading', 'Getting a draft ready', [
+        ['proofread', '', 'check a text for small errors'],
+        ['copy-edit', '', 'fix grammar, punctuation and style'],
+        ['revise', '', 'reshape the content and structure'],
+        ['draft', '', 'an early version of a text'],
+        ['typo', '', 'a typing mistake'],
+        ['consistency', '', 'the same spelling and style throughout'],
+        ['clarity', '', 'easy for the reader to understand'],
+        ['brevity', '', 'using few words well'],
+        ['tone', '', 'the attitude the writing shows'],
+        ['audience', '', 'the people the text is written for']
+      ]),
+      mk('figurative', 'Figurative language', 'Saying more than the literal words', [
+        ['metaphor', '', 'a direct comparison: the world is a stage'],
+        ['simile', '', 'a comparison with like or as'],
+        ['personification', '', 'giving human qualities to a thing'],
+        ['hyperbole', '', 'deliberate exaggeration'],
+        ['understatement', '', 'saying less than is true, for effect'],
+        ['irony', '', 'a gap between what is said and meant'],
+        ['sarcasm', '', 'irony meant to mock'],
+        ['oxymoron', '', 'two opposite words together: deafening silence'],
+        ['paradox', '', 'a statement that seems to contradict itself'],
+        ['idiom', '', 'a phrase with a non-literal meaning'],
+        ['pun', '', 'a play on two meanings or sounds'],
+        ['allusion', '', 'a passing reference to another text']
+      ]),
+      mk('sound', 'Sound devices', 'How writing sounds', [
+        ['alliteration', '', 'repeated first consonants: safe and sound'],
+        ['assonance', '', 'repeated vowel sounds'],
+        ['consonance', '', 'repeated consonants, not at the start'],
+        ['onomatopoeia', '', 'a word that imitates a sound: buzz'],
+        ['rhyme', '', 'matching sounds at the ends of words'],
+        ['rhythm', '', 'the beat of a sentence or line'],
+        ['meter', '', 'a measured pattern of stressed beats'],
+        ['repetition', '', 'saying a word or phrase again for effect'],
+        ['anaphora', '', 'repeating the opening of several clauses'],
+        ['enjambment', '', 'a line that runs on without a pause']
+      ]),
+      mk('roots', 'Latin and Greek roots', 'The parts inside long words', [
+        ['bene', '', 'root meaning good: benefit'],
+        ['mal', '', 'root meaning bad: malice'],
+        ['cred', '', 'root meaning believe: credible'],
+        ['dict', '', 'root meaning say: predict'],
+        ['duc', '', 'root meaning lead: conduct'],
+        ['ject', '', 'root meaning throw: reject'],
+        ['mit', '', 'root meaning send: transmit'],
+        ['port', '', 'root meaning carry: portable'],
+        ['scrib', '', 'root meaning write: describe'],
+        ['spect', '', 'root meaning look: inspect'],
+        ['tract', '', 'root meaning pull: attract'],
+        ['vert', '', 'root meaning turn: convert']
+      ]),
+      mk('prefixes', 'Prefixes', 'Meaning at the front', [
+        ['un', '', 'not: unhappy'], ['re', '', 'again: rewrite'], ['pre', '', 'before: preview'],
+        ['dis', '', 'opposite of: disagree'], ['mis', '', 'wrongly: misunderstand'],
+        ['sub', '', 'under: submarine'], ['inter', '', 'between: international'],
+        ['trans', '', 'across: transport'], ['anti', '', 'against: antibiotic'],
+        ['auto', '', 'self: automatic'], ['mono', '', 'one: monotone'],
+        ['poly', '', 'many: polygon']
+      ]),
+      mk('suffixes', 'Suffixes', 'Meaning at the end', [
+        ['able', '', 'can be done: readable'], ['tion', '', 'the act or result: creation'],
+        ['ment', '', 'the act or result: movement'], ['ness', '', 'the state of being: kindness'],
+        ['ity', '', 'the state of being: clarity'], ['ous', '', 'full of: dangerous'],
+        ['ive', '', 'tending to: creative'], ['less', '', 'without: homeless'],
+        ['ship', '', 'the state of: friendship'], ['ward', '', 'in the direction of: forward'],
+        ['ise', '', 'British verb ending: organise'], ['ize', '', 'US verb ending: organize']
+      ]),
+      mk('misspelled', 'Commonly misspelled words', 'Traps worth memorising', [
+        ['accommodate', '', 'two c, two m'], ['separate', '', 'there is a rat in the middle'],
+        ['definitely', '', 'no a in the middle'], ['necessary', '', 'one c, two s'],
+        ['occurrence', '', 'two c, two r'], ['recommend', '', 'one c, two m'],
+        ['embarrass', '', 'two r, two s'], ['rhythm', '', 'no ordinary vowel before th'],
+        ['conscience', '', 'science at the end'], ['privilege', '', 'ends in -lege'],
+        ['noticeable', '', 'keeps the e before -able'], ['harass', '', 'one r, two s']
+      ]),
+      mk('variants', 'British and American spelling', 'Same word, two spellings', [
+        ['colour', '', 'US spelling: color'], ['centre', '', 'US spelling: center'],
+        ['organise', '', 'US spelling: organize'], ['travelled', '', 'US spelling: traveled'],
+        ['defence', '', 'US spelling: defense'], ['licence', '', 'US noun; the verb is license'],
+        ['programme', '', 'US spelling: program'], ['grey', '', 'US spelling: gray']
+      ]),
+      mk('strongverbs', 'Vocabulary: strong verbs', 'Verbs that carry weight', [
+        ['examine', '', 'look at something closely'], ['construct', '', 'build or put together'],
+        ['establish', '', 'set up firmly'], ['maintain', '', 'keep in the same state'],
+        ['reveal', '', 'make known'], ['achieve', '', 'reach a goal'],
+        ['consider', '', 'think about carefully'], ['determine', '', 'decide or find out exactly'],
+        ['improve', '', 'make better'], ['reduce', '', 'make smaller']
+      ]),
+      mk('precise', 'Vocabulary: precise adjectives', 'Words for exact meaning', [
+        ['meticulous', '', 'very careful about detail'], ['reluctant', '', 'unwilling to do something'],
+        ['ambiguous', '', 'open to more than one meaning'], ['inevitable', '', 'certain to happen'],
+        ['concise', '', 'short and clear'], ['redundant', '', 'no longer needed, or needlessly repeated'],
+        ['plausible', '', 'seeming believable'], ['adverse', '', 'unfavourable or harmful'],
+        ['lucrative', '', 'bringing in money'], ['tedious', '', 'long and dull']
+      ]),
+      mk('formalverbs', 'Vocabulary: formal verbs', 'The register of essays', [
+        ['obtain', '', 'formal for get'], ['require', '', 'formal for need'],
+        ['commence', '', 'formal for begin'], ['terminate', '', 'formal for end'],
+        ['demonstrate', '', 'formal for show'], ['assist', '', 'formal for help'],
+        ['purchase', '', 'formal for buy'], ['inquire', '', 'formal for ask'],
+        ['endeavour', '', 'formal for try'], ['constitute', '', 'formal for make up']
+      ]),
+      mk('collocations', 'Collocations', 'Words that usually go together', [
+        ['make a decision', '', 'not do a decision'], ['take a risk', '', 'not make a risk'],
+        ['pay attention', '', 'not give attention'], ['heavy rain', '', 'not strong rain'],
+        ['strong coffee', '', 'not powerful coffee'], ['do homework', '', 'not make homework'],
+        ['have breakfast', '', 'not take breakfast'], ['keep a promise', '', 'not hold a promise'],
+        ['break the rules', '', 'not cut the rules'], ['make a mistake', '', 'not do a mistake']
+      ]),
+      mk('phrasal', 'Phrasal verbs', 'Verb plus particle', [
+        ['give up', '', 'stop trying'], ['put off', '', 'delay'], ['turn down', '', 'reject'],
+        ['set up', '', 'arrange or start'], ['break down', '', 'stop working'],
+        ['carry out', '', 'perform a task'], ['bring up', '', 'mention, or raise a child'],
+        ['call off', '', 'cancel'], ['find out', '', 'discover'],
+        ['look after', '', 'take care of'], ['deal with', '', 'handle'],
+        ['get rid of', '', 'remove']
+      ]),
+      mk('idioms', 'Idioms', 'Phrases you cannot read literally', [
+        ['under the weather', '', 'feeling ill'], ['break the ice', '', 'start a conversation'],
+        ['once in a blue moon', '', 'very rarely'], ['hit the nail on the head', '', 'be exactly right'],
+        ['bite the bullet', '', 'accept something unpleasant'],
+        ['let the cat out of the bag', '', 'reveal a secret'],
+        ['on the same page', '', 'in agreement'], ['up in the air', '', 'undecided'],
+        ['in hot water', '', 'in trouble'], ['cut corners', '', 'do something cheaply or badly'],
+        ['a piece of cake', '', 'very easy'], ['out of the blue', '', 'suddenly and unexpectedly']
+      ]),
+      mk('business', 'Business writing', 'Email and workplace English', [
+        ['attachment', '', 'a file sent with an email'], ['deadline', '', 'the latest time to finish'],
+        ['milestone', '', 'an important checkpoint in a project'],
+        ['stakeholder', '', 'anyone affected by a project'],
+        ['agenda', '', 'the list of items for a meeting'],
+        ['minutes', '', 'the written record of a meeting'],
+        ['follow up', '', 'check on something later'], ['enquiry', '', 'a request for information'],
+        ['cc', '', 'send a copy to someone else'], ['regards', '', 'a standard email sign-off']
+      ]),
+      mk('numbers', 'Numbers and dates', 'Reading figures aloud', [
+        ['2,000', '', 'two thousand'], ['3rd', '', 'third'], ['1/2', '', 'one half'],
+        ['10th', '', 'tenth'], ['1990s', '', 'the nineteen nineties'],
+        ['10 a.m.', '', 'ten in the morning'], ['60 mph', '', 'sixty miles per hour'],
+        ['5 pounds', '', 'the British currency amount'], ['25%', '', 'twenty-five per cent'],
+        ['0.5', '', 'nought point five']
+      ]),
+      mk('academic', 'Academic vocabulary', 'The words of research', [
+        ['hypothesis', '', 'a testable statement to be checked'],
+        ['methodology', '', 'the way a study is carried out'],
+        ['empirical', '', 'based on observation or data'],
+        ['qualitative', '', 'based on words, not numbers'],
+        ['quantitative', '', 'based on numbers and measurement'],
+        ['correlation', '', 'a link between two things'],
+        ['causation', '', 'one thing actually causing another'],
+        ['significant', '', 'unlikely to be due to chance'],
+        ['bias', '', 'a slant that distorts a result'],
+        ['peer review', '', 'checking by other experts']
+      ]),
+      mk('advancedpunct', 'Advanced punctuation', 'Marks for careful writing', [
+        ['serial comma', '', 'the comma before and in a list'],
+        ['em dash', '', 'a long dash for a break or aside'],
+        ['en dash', '', 'the dash in ranges: 10-20'],
+        ['parentheses', '', 'brackets for an aside'],
+        ['square brackets', '', 'brackets for an edit inside a quote'],
+        ['ellipsis', '', 'three dots for omitted words'],
+        ['single quotes', '', 'quotes inside quotes, British style'],
+        ['italics for titles', '', 'used for books, films and ships'],
+        ['quotation marks for titles', '', 'used for poems and articles'],
+        ['list punctuation', '', 'commas or semicolons between list items']
       ])
     ]
   }

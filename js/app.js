@@ -790,13 +790,17 @@ function makeQuestion(kind, w, pool) {
   const code = isCode();
   if (kind === 'tr2en') return { kind, word: w, prompt: code ? 'What does this do?' : 'What does this mean?', opts: group.map(x => ({ value: x.en })), answer: w.en };
   if (kind === 'hear') return { kind, word: w, prompt: 'What did you hear?', opts: group.map(x => ({ value: x.en })), answer: w.en };
-  if (kind === 'en2tr') return { kind, word: w, prompt: code ? 'Pick the code:' : `Pick the ${label}:`, opts: group.map(x => ({ value: x.t, sub: x.kana || x.p })), answer: w.t };
+  // English is the course's own language, so it names the term rather than
+  // asking for a translation.
+  const self = store.lang === 'en';
+  if (kind === 'en2tr') return { kind, word: w, prompt: code ? 'Pick the code:' : self ? 'Pick the term:' : `Pick the ${label}:`, opts: group.map(x => ({ value: x.t, sub: x.kana || x.p })), answer: w.t };
   if (kind === 'type') {
     const accept = code ? [w.t] : roman ? [w.p, w.kana].filter(Boolean) : [w.t];
     const prompt = code ? 'Type the code:'
       : store.lang === 'ja' && w.kana ? 'Type the reading:'
-        : roman ? `Type the ${romanName}:`
-          : `Type it in ${label}:`;
+        : self ? 'Type the term:'
+          : roman ? `Type the ${romanName}:`
+            : `Type it in ${label}:`;
     return { kind, word: w, accept, prompt };
   }
   return { kind, word: w, prompt: 'Type what you hear:', accept: roman ? [w.t, w.p, w.kana].filter(Boolean) : [w.t] };
@@ -1371,9 +1375,9 @@ function speakRow(big) {
 
 function reveal(w) {
   const withPron = !isCode() && (langs[store.lang].roman || store.settings.showPron);
-  if (!withPron) return `${w.t} - ${w.en}`;
-  if (w.kana) return `${w.t} (${w.kana}) - ${w.en}`;
-  return `${w.t} (${w.p}) - ${w.en}`;
+  const reading = w.kana || w.p;
+  if (!withPron || !reading) return `${w.t} - ${w.en}`;
+  return `${w.t} (${reading}) - ${w.en}`;
 }
 
 /* ---- Stroke order -------------------------------------------------------
@@ -1494,7 +1498,7 @@ function renderLesson() {
   const bigCls = code ? 'big mono' : 'big';
   let head = '';
   if (q.kind === 'trace') head = `<div class="big">${esc(w.en)}</div>`;
-  else if (q.kind === 'tr2en') head = `<div class="${bigCls}">${esc(w.t)}</div>${showPron ? `<p class="muted center">${esc(w.kana || w.p)}</p>` : ''}${lesson.mode === 'lesson' ? speakRow(false) : ''}`;
+  else if (q.kind === 'tr2en') head = `<div class="${bigCls}">${esc(w.t)}</div>${showPron && (w.kana || w.p) ? `<p class="muted center">${esc(w.kana || w.p)}</p>` : ''}${lesson.mode === 'lesson' ? speakRow(false) : ''}`;
   else if (q.kind === 'en2tr') head = `<div class="big">${esc(w.en)}</div>`;
   else if (q.kind === 'type') head = `<div class="big">${esc(langs[store.lang].roman ? w.t : w.en)}</div>`;
   else head = speakRow(true) || `<p class="muted center">Audio is off. Enable voice in settings.</p>`;

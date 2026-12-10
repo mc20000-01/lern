@@ -2,8 +2,13 @@
 
 Short, phone-sized language and code lessons. Sign in with Rotur and progress follows the account.
 
-Seven courses: Japanese (kana, kanji), Chinese (hanzi), Korean (hangul, hanja), JavaScript, Python,
-Spanish, German.
+Eight courses: Japanese (kana, kanji), Chinese (hanzi), Korean (hangul, hanja), JavaScript, Python,
+Spanish, German, English. The English course is for people who already speak it and is the deepest:
+grammar and sentence craft, punctuation, spelling and usage, rhetoric and essay writing, word roots,
+vacabulary and idioms, each term paired with a plain-language explanation.
+
+The spoken-language courses go from script and sounds up to grammar and everyday vocabulary:
+tenses and particles, counters, polite forms, directions, food, work, travel, feelings and more.
 
 ## Layout
 
@@ -25,7 +30,7 @@ Languages with `roman: true` (Japanese, Chinese, Korean) ask for a romanisation 
 (romaji, pinyin, romanisation) and show the script in the prompt. Kanji and hanja words take a
 fourth value, the reading in kana or hangul, and accept it or the romanisation. Chinese readings
 are the pinyin in the second field, compared without tone marks. Character sections sit after
-the script units: eight kanji units, six hanzi units, six hanja units.
+the script units: thirteen kanji units, six hanzi units, eight hanja units.
 
 Hanzi and hanja words also carry a `hint`: stroke count plus radical or components, for example
 `4 strokes · 日 + 月`. A "Show stroke order" button in the lesson animates the character stroke
